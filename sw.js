@@ -1,4 +1,4 @@
-const CACHE_VERSION = "qway-v2026.12.02-1";
+const CACHE_VERSION = "qway-v2026.12.02-2";
 const SHELL_CACHE = `qway-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `qway-data-${CACHE_VERSION}`;
 const SHELL_FILES = ["./", "./w.html", "./smollm-worker.js"];
@@ -34,7 +34,6 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Let Transformers.js / Hugging Face Hub manage its own browser cache
   if (url.hostname.includes("huggingface.co")) return;
 
   if (url.pathname.endsWith("/games.json")) {
