@@ -1,7 +1,7 @@
 const CACHE_VERSION = "qway-v2026.12.02-2";
 const SHELL_CACHE = `qway-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `qway-data-${CACHE_VERSION}`;
-const SHELL_FILES = ["./", "./w.html", "./smollm-worker.js"];
+const SHELL_FILES = ["./", "./Go.html", "./smollm-worker.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
