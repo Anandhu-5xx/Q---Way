@@ -3,6 +3,20 @@ import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers
 let generator = null;
 let activeModelId = null;
 
+async function resolveDeviceAndDtype() {
+  if (typeof navigator !== "undefined" && navigator.gpu) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        return { device: "webgpu", dtype: "q4f16" };
+      }
+    } catch (e) {
+      // Fall through to WASM
+    }
+  }
+  return { device: "wasm", dtype: "q8" };
+}
+
 self.onmessage = async (event) => {
   const { type, payload } = event.data || {};
 
@@ -15,19 +29,41 @@ self.onmessage = async (event) => {
 
     try {
       self.postMessage({ type: "PROGRESS", text: `Initializing ${modelId}...` });
-      const hasGpu = typeof navigator !== "undefined" && !!navigator.gpu;
-      generator = await pipeline("text-generation", modelId, {
-        device: hasGpu ? "webgpu" : "wasm",
-        dtype: hasGpu ? "q4f16" : "q8",
-        progress_callback: (p) => {
-          if (p && p.status) {
-            self.postMessage({
-              type: "PROGRESS",
-              text: `${p.status}${p.file ? `: ${p.file}` : ""}`
-            });
-          }
+      let { device, dtype } = await resolveDeviceAndDtype();
+
+      const progress_callback = (p) => {
+        if (p && p.status) {
+          self.postMessage({
+            type: "PROGRESS",
+            text: `${p.status}${p.file ? `: ${p.file}` : ""}`
+          });
         }
-      });
+      };
+
+      try {
+        generator = await pipeline("text-generation", modelId, {
+          device,
+          dtype,
+          progress_callback
+        });
+      } catch (gpuErr) {
+        if (device === "webgpu") {
+          self.postMessage({
+            type: "PROGRESS",
+            text: "WebGPU adapter unavailable; falling back to WASM..."
+          });
+          device = "wasm";
+          dtype = "q8";
+          generator = await pipeline("text-generation", modelId, {
+            device,
+            dtype,
+            progress_callback
+          });
+        } else {
+          throw gpuErr;
+        }
+      }
+
       activeModelId = modelId;
       self.postMessage({ type: "LOADED", modelId });
     } catch (err) {
@@ -41,24 +77,50 @@ self.onmessage = async (event) => {
       return;
     }
 
+    const topGames = Array.isArray(payload?.topGames) ? payload.topGames.slice(0, 4) : [];
+
+    if (topGames.length === 0) {
+      self.postMessage({
+        type: "RESULT",
+        text: "No free games or demos in your local catalog matched all of those filters."
+      });
+      return;
+    }
+
+    const facts = topGames
+      .map(
+        (g, idx) =>
+          `${idx + 1}. ${g.title} (${g.freeType.toUpperCase()}, ${g.platform}, ${g.approxSize}, ${g.playMode})`
+      )
+      .join("\n");
+
     const messages = [
       {
         role: "system",
-        content: "You recommend free games, giveaways, and demos strictly from the provided JSON candidates. Never invent sizes, prices, or game titles."
+        content:
+          "Write 2 short sentences comparing ONLY the numbered games provided. Do not use bullet points, brackets, or lists. Do not mention any other games."
       },
       {
         role: "user",
-        content: `Prompt: "${payload?.prompt || ""}"\nMax Storage GB: ${payload?.maxStorageGB ?? "any"}\nCandidates: ${JSON.stringify(payload?.topGames || [])}\nGive a concise comparison and pick the best match.`
+        content: `User request: ${payload?.prompt || "free games"}\nVerified matches:\n${facts}`
       }
     ];
 
     try {
       const output = await generator(messages, {
-        max_new_tokens: 160,
-        temperature: 0.4,
-        do_sample: true
+        max_new_tokens: 90,
+        temperature: 0.35,
+        top_p: 0.9,
+        do_sample: true,
+        repetition_penalty: 1.22,
+        no_repeat_ngram_size: 3
       });
-      const text = output?.[0]?.generated_text?.at(-1)?.content || String(output?.[0]?.generated_text || "");
+
+      let text = output?.[0]?.generated_text?.at(-1)?.content || "";
+      text = text.split(/\n\s*[-*•\[]/)[0].trim();
+      if (!text) {
+        text = `Top matches: ${topGames.map((g) => `${g.title} (${g.approxSize})`).join(", ")}.`;
+      }
       self.postMessage({ type: "RESULT", text });
     } catch (err) {
       self.postMessage({ type: "ERROR", error: err.message || String(err) });
