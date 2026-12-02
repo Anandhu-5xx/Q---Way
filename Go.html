@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Q - Way | Free Game Hub & Kiara NLP Assistant</title>
+    <title>Q - Way | Free Game Hub & Kiara Semantic RAG Assistant</title>
     <meta name="theme-color" content="#00f2fe">
     <link id="pwa-manifest" rel="manifest">
 
@@ -99,7 +99,7 @@
                 <div class="relative flex items-center">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-gray-400 text-xs pointer-events-none"></i>
                     <input id="global-search" type="text" autocomplete="off"
-                           placeholder="Search free games/demos or talk to Kiara (e.g., 'offline RPG under 20GB')..."
+                           placeholder="Search free games/demos or ask Kiara (e.g., 'offline RPG under 20GB')..."
                            class="w-full pl-9 pr-16 py-2 rounded-xl bg-black/30 dark:bg-white/5 border border-white/10 focus:border-neonCyan/60 focus:outline-none text-xs sm:text-sm transition-all">
                     <span id="search-slash-hint" class="hidden sm:inline-block absolute right-3 text-[10px] font-mono text-gray-400 border border-white/15 px-1.5 py-0.5 rounded">/</span>
                     <button id="search-clear-btn" type="button" onclick="clearSearchBar(true)" class="hidden absolute right-2.5 p-1 text-gray-400 hover:text-white" title="Clear search">
@@ -230,10 +230,10 @@
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-brain text-neonCyan"></i>
-                    <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Adaptive Picks (Markov + Backprop MLP)</h2>
+                    <h2 id="recommendations-heading" class="text-base sm:text-lg font-extrabold tracking-tight">Semantic & Adaptive Picks</h2>
                 </div>
-                <button type="button" onclick="computeHybridRecommendations(true)" class="text-xs text-neonCyan hover:underline font-semibold flex items-center gap-1">
-                    <i class="fa-solid fa-rotate"></i> Retrain MLP
+                <button type="button" onclick="refreshRecommendationsFeed()" class="text-xs text-neonCyan hover:underline font-semibold flex items-center gap-1">
+                    <i class="fa-solid fa-rotate"></i> Refresh Picks
                 </button>
             </div>
             <div id="recommendations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
@@ -291,10 +291,10 @@
                 <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-neonCyan to-neonPurple text-darkBg font-black flex items-center justify-center shrink-0">K</div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                        <span class="font-extrabold text-sm">Kiara NLP</span>
+                        <span class="font-extrabold text-sm">Kiara AI</span>
                         <span id="kiara-engine-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-neonCyan/15 text-neonCyan">Fast (Markov)</span>
                     </div>
-                    <div id="kiara-control-summary" class="text-[11px] text-gray-400 truncate">Local retrieval + hybrid generator ready</div>
+                    <div id="kiara-control-summary" class="text-[11px] text-gray-400 truncate">IndexedDB Vector RAG + Local LLM ready</div>
                 </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -304,7 +304,7 @@
                 <button id="kiara-mic-btn" type="button" onclick="toggleSmartphoneVoiceInput()" class="p-2 rounded-xl glass-card text-gray-300 hover:text-neonCyan text-xs" title="Speak with Smartphone / Browser Mic">
                     <i class="fa-solid fa-microphone"></i>
                 </button>
-                <button type="button" onclick="toggleKiaraSettingsDrawer()" class="p-2 rounded-xl glass-card text-gray-300 hover:text-neonCyan text-xs" title="Engine, SmolLM2 Download, Memories & Voice Settings">
+                <button type="button" onclick="toggleKiaraSettingsDrawer()" class="p-2 rounded-xl glass-card text-gray-300 hover:text-neonCyan text-xs" title="Engine, ScrollLLM Download & Memories">
                     <i class="fa-solid fa-sliders"></i>
                 </button>
                 <button type="button" onclick="toggleKiaraPanel(false)" class="p-2 rounded-xl glass-card text-gray-300 hover:text-white text-xs" title="Minimize">
@@ -313,80 +313,63 @@
             </div>
         </div>
 
-        <!-- Settings, SmolLM2 Engine & Memory Drawer -->
+        <!-- Settings, ScrollLLM Engine & Memory Drawer -->
         <div id="kiara-settings-drawer" class="hidden p-3.5 border-b border-white/10 bg-black/35 space-y-3 text-xs overflow-y-auto max-h-72">
-            <!-- Hybrid Engine Mode Switcher & SmolLM2 Controls -->
+            <!-- Strict Mode Switcher & ScrollLLM Controls -->
             <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-neonCyan">Generator Engine</span>
+                    <span class="font-bold text-neonCyan">Active Engine Mode</span>
                     <select id="kiara-engine-mode-select" onchange="switchEngineMode(this.value)"
                             class="px-2 py-1 rounded-lg bg-darkBg border border-white/15 text-xs font-mono focus:border-neonCyan focus:outline-none">
-                        <option value="fast">Fast (Markov)</option>
-                        <option value="smollm2">SmolLM2 (WebGPU)</option>
+                        <option value="fast">Fast (Markov Only)</option>
+                        <option value="scrollllm">ScrollLLM (Vector RAG Only)</option>
                     </select>
                 </div>
 
                 <div class="flex items-center gap-1.5">
                     <select id="smollm-model-select"
                             class="flex-1 px-2 py-1 rounded-lg bg-darkBg border border-white/15 text-[11px] font-mono focus:border-neonCyan focus:outline-none">
-                        <option value="HuggingFaceTB/SmolLM2-360M-Instruct">SmolLM2-360M-Instruct</option>
-                        <option value="HuggingFaceTB/SmolLM2-135M-Instruct">SmolLM2-135M-Instruct</option>
+                        <option value="HuggingFaceTB/SmolLM2-360M-Instruct">ScrollLLM • SmolLM2-360M</option>
+                        <option value="HuggingFaceTB/SmolLM2-135M-Instruct">ScrollLLM • SmolLM2-135M</option>
                     </select>
-                    <button id="download-smollm-btn" type="button" onclick="downloadSmolLM2Model()"
+                    <button id="download-smollm-btn" type="button" onclick="downloadScrollLLMModel()"
                             class="px-2.5 py-1 rounded-lg bg-neonCyan/20 text-neonCyan border border-neonCyan/35 font-bold hover:bg-neonCyan hover:text-darkBg transition-all shrink-0">
-                        Download AI Model
+                        Download & Load
                     </button>
-                    <button id="unload-smollm-btn" type="button" onclick="unloadSmolLM2Model()"
+                    <button id="unload-smollm-btn" type="button" onclick="unloadScrollLLMModel()"
                             class="hidden px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/35 font-bold hover:bg-amber-400 hover:text-darkBg transition-all shrink-0">
                         Unload
                     </button>
                 </div>
                 <div id="smollm-progress-text" class="text-[10px] font-mono text-gray-400">
-                    Default: Fast Markov (zero large download). Optional SmolLM2 runs locally in Web Worker.
+                    Fast mode uses Markov only. Download & Load ScrollLLM to activate pure Vector RAG + Local LLM.
                 </div>
             </div>
 
             <div class="flex items-center justify-between">
-                <span class="font-bold text-neonCyan">Learned NLP & Voice Status</span>
+                <span class="font-bold text-neonCyan">Vector Store & Memory Status</span>
                 <span id="kiara-pattern-stats" class="font-mono text-[11px] text-gray-300"></span>
             </div>
-            <div id="kiara-voice-status" class="text-[11px] text-purple-200 font-mono">Female / Zira voice ready</div>
-
-            <!-- Teach Kiara English / Grammar / Facts -->
-            <form onsubmit="teachKiaraFromInput(event)" class="flex gap-1.5">
-                <input id="kiara-teach-input" type="text" placeholder="Teach Kiara a sentence, grammar rule, or fact..."
-                       class="flex-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs focus:border-neonCyan focus:outline-none">
-                <button type="submit" class="px-3 py-1.5 rounded-lg bg-neonCyan/20 text-neonCyan border border-neonCyan/30 font-bold hover:bg-neonCyan hover:text-darkBg transition-all">
-                    Train
-                </button>
-            </form>
 
             <!-- Saved Memories -->
             <div class="space-y-1">
-                <div class="text-[11px] text-gray-400 font-semibold">Saved Memories</div>
+                <div class="text-[11px] text-gray-400 font-semibold">Saved User Context (Injected into RAG)</div>
                 <div id="kiara-memories-list" class="flex flex-wrap gap-1.5"></div>
             </div>
 
-            <!-- Export / Import / Reset -->
-            <div class="flex items-center gap-1.5 pt-1">
-                <button type="button" onclick="exportKiaraPatterns()" class="flex-1 py-1.5 px-2 rounded-lg glass-card font-semibold hover:text-neonCyan flex items-center justify-center gap-1">
-                    <i class="fa-solid fa-download"></i> Export Brain
+            <!-- Reset -->
+            <div class="flex items-center justify-end pt-1">
+                <button type="button" onclick="resetKiaraControl()" class="py-1.5 px-3 rounded-lg glass-card text-amber-300 font-semibold hover:bg-amber-500/15">
+                    Reset Active Filters
                 </button>
-                <button type="button" onclick="triggerKiaraPatternImport()" class="flex-1 py-1.5 px-2 rounded-lg glass-card font-semibold hover:text-neonCyan flex items-center justify-center gap-1">
-                    <i class="fa-solid fa-upload"></i> Import Brain
-                </button>
-                <button type="button" onclick="resetKiaraControl()" class="py-1.5 px-2.5 rounded-lg glass-card text-amber-300 font-semibold hover:bg-amber-500/15">
-                    Reset
-                </button>
-                <input id="kiara-pattern-import-input" type="file" accept=".json,application/json" onchange="handleKiaraPatternImport(event)" class="hidden">
             </div>
         </div>
 
         <!-- Quick Prompts -->
         <div class="px-3 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
             <button type="button" onclick="askKiaraPreset('Offline free games under 20 GB')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">Offline &lt; 20GB</button>
-            <button type="button" onclick="askKiaraPreset('Who are you and how do you learn English?')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">How you learn</button>
-            <button type="button" onclick="askKiaraPreset('Recommend free games for my taste')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">For my taste</button>
+            <button type="button" onclick="askKiaraPreset('Fast-paced tactical shooter on Steam')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">Steam Shooter</button>
+            <button type="button" onclick="askKiaraPreset('Lightweight open world survival game')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">Light Survival</button>
             <button type="button" onclick="askKiaraPreset('Open my wishlist')" class="px-2.5 py-1 rounded-full glass-card hover:border-neonCyan/50 whitespace-nowrap shrink-0">Open Wishlist</button>
         </div>
 
@@ -395,7 +378,7 @@
 
         <!-- Input Bar -->
         <form onsubmit="handleKiaraSubmit(event)" class="p-3 border-t border-white/10 bg-black/25 flex items-center gap-2">
-            <input id="kiara-input" type="text" autocomplete="off" placeholder="Chat, teach, or command Kiara..."
+            <input id="kiara-input" type="text" autocomplete="off" placeholder="Ask Kiara about free games, demos, or storage..."
                    class="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 focus:border-neonCyan/60 focus:outline-none text-xs sm:text-sm">
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-neonCyan to-neonPurple text-darkBg font-bold text-xs sm:text-sm hover:opacity-95 shrink-0">
                 <i class="fa-solid fa-paper-plane"></i>
@@ -405,7 +388,7 @@
 
     <script>
         // =====================================================================
-        // 0. SAFE STORAGE, STATE & FREE-ONLY CORPUS CONSTANTS
+        // 0. SAFE STORAGE, STATE & FREE-ONLY CATALOG CONSTANTS
         // =====================================================================
         function safeStorageGet(key, fallback) {
             try {
@@ -433,26 +416,18 @@
             'do', 'did', 'does', 'so', 'if', 'my', 'me', 'we', 'us', 'they', 'them'
         ]);
 
-        const BASE_SEMANTIC_CONCEPTS = {
+        const SEMANTIC_CONCEPTS = {
             shooter: ['shooter', 'fps', 'gun', 'sniper', 'tactical', 'aim', 'combat', 'arena', 'battle'],
             open_world: ['open', 'world', 'explore', 'exploration', 'sandbox', 'map', 'travel', 'vast'],
             action_adventure: ['action', 'adventure', 'story', 'hero', 'quest', 'journey', 'cinematic'],
             rpg_mmorpg: ['rpg', 'mmorpg', 'level', 'skill', 'class', 'guild', 'fantasy', 'build', 'loot'],
-            anime: ['anime', 'manga', 'cel', 'stylized', 'jrpg', 'character', 'waifu', 'action'],
+            anime: ['anime', 'manga', 'cel', 'stylized', 'jrpg', 'character', 'waifu'],
             scifi: ['scifi', 'sci-fi', 'space', 'cyber', 'futuristic', 'mech', 'laser', 'star'],
             survival: ['survival', 'survive', 'craft', 'crafting', 'base', 'resource', 'wilderness'],
             fast_paced: ['fast', 'paced', 'speed', 'reflex', 'dash', 'intense', 'rapid', 'arcade'],
             offline: ['offline', 'solo', 'singleplayer', 'single-player', 'airplane', 'no-internet'],
             lightweight: ['small', 'light', 'lightweight', 'compact', 'low', 'fast-download']
         };
-
-        const KIARA_SELF_CORPUS = [
-            "My name is Kiara and I am a local hybrid AI and natural language guide inside Q-Way for free games, giveaways, and demos.",
-            "I never filter the catalog with random text—JavaScript and IndexedDB handle hard storage and platform rules plus vector similarity first.",
-            "By default I use a fast local Markov and data-anchored writer, and on supported laptops you can optionally load SmolLM2 in a Web Worker.",
-            "All inference runs locally in your browser without sending prompts to external logging servers.",
-            "You can tell me your preferences, teach me sentences or facts, switch themes, open your library, or filter free titles by size and offline mode."
-        ];
 
         const FALLBACK_IMAGES = [
             "https://cdn.cloudflare.steamstatic.com/steam/apps/730/header.jpg",
@@ -472,7 +447,6 @@
             "SC-FI", "Survival", "Fast-Paced", "Steam", "Epic Games"
         ];
 
-        // Strictly free games, limited-time giveaways, and free demos only
         const FALLBACK_CATALOG = [
             { title: "Warframe", app_id: "230410", freeType: "f2p", playMode: "Online", availability: "Free to Play", genre: "SC-FI • Fast-Paced • Action-Adventure", approxSize: "38 GB", features: "Fluid parkour movement, deep co-op squads, and massive sci-fi arsenal.", similarTo: "Destiny 2", platform: "Steam" },
             { title: "Dota 2", app_id: "570", freeType: "f2p", playMode: "Online", availability: "Free to Play", genre: "RPG.MMORPG • Fast-Paced", approxSize: "24 GB", features: "Deep tactical MOBA strategy with over 120 distinct heroes.", similarTo: "League of Legends", platform: "Steam" },
@@ -487,7 +461,7 @@
         function normalizeFreeType(rawType, availabilityText = "") {
             const combined = `${rawType || ''} ${availabilityText || ''}`.toLowerCase();
             if (/\b(paid|buy|purchase|\$|€|£|₹|price)\b/.test(combined) && !/\bfree\b/.test(combined)) {
-                return null; // Reject paid-only entries
+                return null;
             }
             if (combined.includes('demo')) return 'demo';
             if (combined.includes('giveaway') || combined.includes('claim')) return 'giveaway';
@@ -497,21 +471,44 @@
             return 'f2p';
         }
 
-        function computeDeterministicEmbedding(text, dims = 24) {
+        // Dense semantic projection + concept vector (used instantly & when neural embedder is downloading/offline)
+        function computeSemanticVector(text, dims = 64) {
             const vec = new Array(dims).fill(0);
-            const tokens = String(text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-            for (const tok of tokens) {
-                let h = 2166136261;
-                for (let i = 0; i < tok.length; i++) {
-                    h ^= tok.charCodeAt(i);
-                    h = Math.imul(h, 16777619);
+            const clean = String(text || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ');
+            const tokens = clean.split(/\s+/).filter(Boolean);
+
+            // 1. Concept dimensions (0..9)
+            const conceptKeys = Object.keys(SEMANTIC_CONCEPTS);
+            conceptKeys.forEach((cKey, idx) => {
+                const kws = SEMANTIC_CONCEPTS[cKey];
+                for (const tok of tokens) {
+                    if (kws.some(k => tok.includes(k) || k.includes(tok))) {
+                        vec[idx] += 2.2;
+                    }
                 }
-                const idx = Math.abs(h) % dims;
-                const sign = ((h >>> 1) & 1) === 0 ? 1 : -1;
-                vec[idx] += sign * (1 + Math.min(2, tok.length / 6));
+            });
+
+            // 2. Subword + token feature hashing (10..63) for pure vector semantic similarity without exact keyword dependency
+            for (const tok of tokens) {
+                if (STOP_WORDS.has(tok)) continue;
+                const pieces = [tok];
+                if (tok.length >= 4) {
+                    for (let i = 0; i <= tok.length - 3; i++) pieces.push(tok.slice(i, i + 3));
+                }
+                for (const p of pieces) {
+                    let h = 2166136261;
+                    for (let i = 0; i < p.length; i++) {
+                        h ^= p.charCodeAt(i);
+                        h = Math.imul(h, 16777619);
+                    }
+                    const bucket = 10 + (Math.abs(h) % (dims - 10));
+                    const sign = ((h >>> 1) & 1) === 0 ? 1 : -1;
+                    vec[bucket] += sign * (p === tok ? 1.5 : 0.45);
+                }
             }
+
             const norm = Math.hypot(...vec) || 1;
-            return vec.map(v => +(v / norm).toFixed(4));
+            return vec.map(v => +(v / norm).toFixed(5));
         }
 
         function cosineVecSimilarity(a = [], b = []) {
@@ -544,11 +541,16 @@
         let waitingServiceWorker = null;
         let toastTimeout = null;
 
-        // Hybrid generation state: 'fast' (Markov/data-anchored default) or 'smollm2' (opt-in Web Worker)
+        // STRICT MODE ISOLATION:
+        // 'fast'      -> Uses ONLY Markov chain + fast local scorer (never touches ScrollLLM)
+        // 'scrollllm' -> Uses ONLY IndexedDB Semantic Vector RAG + ScrollLLM (never touches Markov chain)
         let engineMode = safeStorageGet('qway_engine_mode', 'fast');
+        if (engineMode !== 'fast' && engineMode !== 'scrollllm') engineMode = 'fast';
         let smollmModelId = safeStorageGet('qway_smollm_model', 'HuggingFaceTB/SmolLM2-360M-Instruct');
-        let smollmLoaded = false;
-        let smollmWorker = null;
+        let scrollLLMLoaded = false;
+        let scrollLLMWorker = null;
+        let pendingWorkerRequests = new Map();
+        let workerReqCounter = 0;
 
         let kiaraFilterState = {
             active: false,
@@ -574,8 +576,7 @@
             maxSizeGB: null,
             minSizeGB: null,
             platform: null,
-            freeType: null,
-            userNotes: []
+            freeType: null
         };
 
         // =====================================================================
@@ -583,17 +584,17 @@
         // =====================================================================
         async function requestPersistentStorage() {
             if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
-                try {
-                    await navigator.storage.persist();
-                } catch (e) {}
+                try { await navigator.storage.persist(); } catch (e) {}
             }
         }
 
         function showUpdateNowButton(worker) {
             waitingServiceWorker = worker || waitingServiceWorker;
             const btn = document.getElementById('pwa-update-now-btn');
-            if (btn) btn.classList.remove('hidden');
-            if (btn) btn.classList.add('flex');
+            if (btn) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            }
         }
 
         function triggerServiceWorkerUpdate() {
@@ -616,9 +617,7 @@
 
             try {
                 const reg = await navigator.serviceWorker.register('./sw.js');
-                if (reg.waiting) {
-                    showUpdateNowButton(reg.waiting);
-                }
+                if (reg.waiting) showUpdateNowButton(reg.waiting);
                 reg.addEventListener('updatefound', () => {
                     const installing = reg.installing;
                     if (!installing) return;
@@ -628,490 +627,13 @@
                         }
                     });
                 });
-            } catch (e) {
-                // Service worker optional when previewing from local/file URLs
-            }
+            } catch (e) {}
         }
 
         // =====================================================================
-        // 2. GRAMMAR, MEMORY & ADAPTIVE NLP LEARNER
+        // 2. FAST MODE ENGINE (ISOLATED MARKOV CHAIN — ONLY USED WHEN engineMode === 'fast')
         // =====================================================================
-        const GrammarEnglishEngine = {
-            DETERMINERS: new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'its', 'our', 'their', 'this', 'that', 'these', 'those', 'some', 'any', 'no']),
-            PREPOSITIONS: new Set(['in', 'on', 'at', 'to', 'for', 'from', 'with', 'about', 'into', 'over', 'under', 'through', 'by', 'of']),
-            CONJUNCTIONS: new Set(['and', 'but', 'or', 'so', 'because', 'while', 'when', 'if', 'although']),
-            COMMON_VERBS: new Set(['play', 'plays', 'playing', 'played', 'learn', 'learns', 'learning', 'learned', 'like', 'likes', 'liked', 'love', 'loves', 'loved', 'want', 'wants', 'wanted', 'need', 'needs', 'needed', 'find', 'finds', 'finding', 'make', 'makes', 'making', 'talk', 'talks', 'talking', 'speak', 'speaks', 'speaking', 'understand', 'understands', 'understanding', 'help', 'helps', 'helping', 'run', 'runs', 'running', 'build', 'builds', 'building', 'explore', 'explores', 'exploring', 'is', 'am', 'are', 'was', 'were', 'has', 'have', 'had', 'can', 'could', 'will', 'would', 'should']),
-
-            tagWord(word) {
-                const w = String(word || '').toLowerCase();
-                if (!w) return 'UNK';
-                if (this.DETERMINERS.has(w)) return 'DET';
-                if (this.PREPOSITIONS.has(w)) return 'PREP';
-                if (this.CONJUNCTIONS.has(w)) return 'CONJ';
-                if (this.COMMON_VERBS.has(w) || /(ed|ing|ize|ise|ify|ate)$/.test(w)) return 'VERB';
-                if (/(ly)$/.test(w) && w.length > 4) return 'ADV';
-                if (/(ous|ful|less|able|ible|ive|ic|al|ary|ory)$/.test(w)) return 'ADJ';
-                if (/(tion|sion|ment|ness|ity|ance|ence|ship|hood)$/.test(w)) return 'NOUN';
-                return 'NOUN';
-            },
-
-            polishEnglish(rawSentence, { isQuestion = false } = {}) {
-                let s = String(rawSentence || '').trim();
-                if (!s) return "";
-                s = s.replace(/\s+/g, ' ').replace(/\s+([.,!?;:])/g, '$1');
-                s = s
-                    .replace(/\bi\b/g, 'I')
-                    .replace(/\bi'm\b/gi, "I'm")
-                    .replace(/\bdont\b/gi, "don't")
-                    .replace(/\bcant\b/gi, "can't")
-                    .replace(/\bwont\b/gi, "won't")
-                    .replace(/\bim\b/gi, "I'm")
-                    .replace(/\bu\b/gi, "you")
-                    .replace(/\bur\b/gi, "your")
-                    .replace(/\bthey is\b/gi, "they are")
-                    .replace(/\bwe is\b/gi, "we are")
-                    .replace(/\byou is\b/gi, "you are")
-                    .replace(/\bhe are\b/gi, "he is")
-                    .replace(/\bshe are\b/gi, "she is")
-                    .replace(/\bit are\b/gi, "it is")
-                    .replace(/\ba ([aeiou][a-zA-Z]*)\b/gi, (match, word) => {
-                        const prefix = match[0] === 'A' ? 'An' : 'an';
-                        return `${prefix} ${word}`;
-                    })
-                    .replace(/\b(the|a|an)\s+(the|a|an)\b/gi, '$2');
-
-                s = s.charAt(0).toUpperCase() + s.slice(1);
-                if (!/[.!?]$/.test(s)) {
-                    s += isQuestion ? '?' : '.';
-                }
-                return s;
-            },
-
-            composeGrammaticalSentence(words, topicHint = '') {
-                const cleanWords = (words || [])
-                    .map(w => String(w || '').toLowerCase().replace(/[^a-z0-9'-]/g, ''))
-                    .filter(w => w.length > 1 && !STOP_WORDS.has(w));
-
-                if (cleanWords.length === 0) return "";
-
-                const verbs = [];
-                const adjs = [];
-                const nouns = [];
-
-                cleanWords.forEach(w => {
-                    const pos = this.tagWord(w);
-                    if (pos === 'VERB' && !verbs.includes(w)) verbs.push(w);
-                    else if (pos === 'ADJ' && !adjs.includes(w)) adjs.push(w);
-                    else if (!nouns.includes(w)) nouns.push(w);
-                });
-
-                const subj = nouns[0] || cleanWords[0];
-                const obj = nouns[1] || nouns[0] || cleanWords[cleanWords.length - 1];
-                const adj = adjs[0] || '';
-
-                const frames = [
-                    adj
-                        ? `In ${topicHint || 'our conversation'}, ${subj} feels ${adj} when paired with ${obj}`
-                        : `${subj} connects naturally with ${obj} in ${topicHint || 'everyday English'}`,
-                    `I noticed how ${subj} and ${obj} shape ${topicHint || 'clear expression'} together`,
-                    adj
-                        ? `Using ${subj} with ${obj} creates a ${adj} flow in English`
-                        : `${subj} helps frame ${obj} clearly when you talk about ${topicHint || 'your ideas'}`
-                ];
-
-                return this.polishEnglish(frames[(cleanWords.length + nouns.length) % frames.length], { isQuestion: false });
-            }
-        };
-
-        class AdaptiveNLPLearner {
-            constructor() {
-                this.tokenFreq = {};
-                this.posLexicon = {};
-                this.coOccurrence = {};
-                this.learnedConceptAssociations = {};
-                this.phraseTransitions = {};
-                this.sentencePool = [];
-                this.totalInteractions = 0;
-
-                this.loadPatterns();
-                this.seedSelfKnowledgeCorpus();
-            }
-
-            loadPatterns() {
-                const data = safeStorageGet('qway_kiara_nlp_patterns_v1', null);
-                if (data) {
-                    this.tokenFreq = data.tokenFreq || {};
-                    this.posLexicon = data.posLexicon || {};
-                    this.coOccurrence = data.coOccurrence || {};
-                    this.learnedConceptAssociations = data.learnedConceptAssociations || {};
-                    this.phraseTransitions = data.phraseTransitions || {};
-                    this.sentencePool = Array.isArray(data.sentencePool) ? data.sentencePool : [];
-                    this.totalInteractions = data.totalInteractions || 0;
-                }
-            }
-
-            savePatterns() {
-                safeStorageSet('qway_kiara_nlp_patterns_v1', {
-                    tokenFreq: this.tokenFreq,
-                    posLexicon: this.posLexicon,
-                    coOccurrence: this.coOccurrence,
-                    learnedConceptAssociations: this.learnedConceptAssociations,
-                    phraseTransitions: this.phraseTransitions,
-                    sentencePool: this.sentencePool.slice(-120),
-                    totalInteractions: this.totalInteractions
-                });
-                this.refreshStatsUI();
-            }
-
-            seedSelfKnowledgeCorpus() {
-                KIARA_SELF_CORPUS.forEach(line => {
-                    this.ingestSentenceIntoGraph(line, 1.0, true);
-                });
-                this.refreshStatsUI();
-            }
-
-            ingestSentenceIntoGraph(sentence, weight = 1, isSeed = false) {
-                const polished = GrammarEnglishEngine.polishEnglish(sentence);
-                const clean = polished.toLowerCase().trim();
-                if (!clean) return;
-
-                if (!isSeed && !this.sentencePool.includes(clean)) {
-                    this.sentencePool.push(clean);
-                }
-
-                const words = clean.replace(/[^a-z0-9'-]/g, ' ').split(/\s+/).filter(Boolean);
-                for (let i = 0; i < words.length - 1; i++) {
-                    const wA = words[i];
-                    const wB = words[i + 1];
-                    if (!this.phraseTransitions[wA]) this.phraseTransitions[wA] = {};
-                    this.phraseTransitions[wA][wB] = (this.phraseTransitions[wA][wB] || 0) + weight;
-                }
-
-                const contentWords = words.filter(w => w.length > 1 && !STOP_WORDS.has(w));
-                const concepts = detectConceptsForText(clean, false);
-
-                contentWords.forEach((w, idx) => {
-                    this.tokenFreq[w] = (this.tokenFreq[w] || 0) + weight;
-                    if (!this.posLexicon[w]) {
-                        this.posLexicon[w] = GrammarEnglishEngine.tagWord(w);
-                    }
-                    if (!this.coOccurrence[w]) this.coOccurrence[w] = {};
-
-                    for (let j = Math.max(0, idx - 3); j <= Math.min(contentWords.length - 1, idx + 3); j++) {
-                        if (idx === j) continue;
-                        const neighbor = contentWords[j];
-                        this.coOccurrence[w][neighbor] = (this.coOccurrence[w][neighbor] || 0) + (0.5 * weight);
-                    }
-
-                    if (concepts.length > 0) {
-                        if (!this.learnedConceptAssociations[w]) this.learnedConceptAssociations[w] = {};
-                        concepts.forEach(cKey => {
-                            this.learnedConceptAssociations[w][cKey] = Math.min(
-                                3.5,
-                                (this.learnedConceptAssociations[w][cKey] || 0) + (0.4 * weight)
-                            );
-                        });
-                    }
-                });
-            }
-
-            observeUtterance(text, inferredConcepts = [], weight = 1.2) {
-                if (!text || typeof text !== 'string') return;
-                const clauses = text.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.length > 1);
-                if (clauses.length === 0) clauses.push(text.trim());
-
-                clauses.forEach(clause => {
-                    this.ingestSentenceIntoGraph(clause, weight, false);
-                    markovEngine.trainSequence(markovEngine.tokenize(clause), weight);
-
-                    const contentWords = clause.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !STOP_WORDS.has(w));
-                    contentWords.forEach(w => {
-                        if (inferredConcepts.length > 0) {
-                            if (!this.learnedConceptAssociations[w]) this.learnedConceptAssociations[w] = {};
-                            inferredConcepts.forEach(cKey => {
-                                this.learnedConceptAssociations[w][cKey] = Math.min(
-                                    3.5,
-                                    (this.learnedConceptAssociations[w][cKey] || 0) + (0.35 * weight)
-                                );
-                            });
-                        }
-                    });
-                });
-
-                this.totalInteractions += 1;
-                this.savePatterns();
-            }
-
-            observeGamePreference(game) {
-                if (!game) return;
-                const summary = `${game.title} is a ${game.freeType} ${game.genre} ${game.playMode} game on ${game.platform} with ${game.features}`;
-                this.ingestSentenceIntoGraph(summary, 1.4, false);
-                this.totalInteractions += 1;
-                this.savePatterns();
-            }
-
-            refreshStatsUI() {
-                const statsEl = document.getElementById('kiara-pattern-stats');
-                if (!statsEl) return;
-                const termCount = Object.keys(this.tokenFreq).length;
-                const assocCount = Object.keys(this.learnedConceptAssociations).length;
-                const steps = (typeof mlpRanker !== 'undefined' && mlpRanker.trainSteps) ? mlpRanker.trainSteps : 1;
-                statsEl.textContent = `${termCount} terms • ${assocCount} links • MLP v${steps}`;
-            }
-
-            expandWithLearnedTerms(tokens) {
-                const expanded = new Set(tokens);
-                tokens.forEach(tok => {
-                    const neighbors = this.coOccurrence[tok];
-                    if (neighbors) {
-                        const topNeighbors = Object.entries(neighbors)
-                            .sort((a, b) => b[1] - a[1])
-                            .slice(0, 2)
-                            .map(([k]) => k);
-                        topNeighbors.forEach(n => expanded.add(n));
-                    }
-                });
-                return Array.from(expanded);
-            }
-
-            synthesizeClauseFromSeed(seedWords, maxWords = 12) {
-                const candidates = (seedWords || [])
-                    .map(w => String(w || '').toLowerCase().replace(/[^a-z0-9'-]/g, ''))
-                    .filter(w => w && (this.phraseTransitions[w] || this.coOccurrence[w]));
-
-                let current = candidates[0] || null;
-                if (!current) {
-                    const keys = Object.keys(this.phraseTransitions);
-                    if (!keys.length) return "";
-                    current = keys[this.totalInteractions % keys.length];
-                }
-
-                const built = [current];
-                const visited = new Set([current]);
-
-                for (let step = 1; step < maxWords; step++) {
-                    const nextMap = this.phraseTransitions[current];
-                    let nextWord = null;
-
-                    if (nextMap) {
-                        const sorted = Object.entries(nextMap).sort((a, b) => b[1] - a[1]);
-                        const pickIdx = (this.totalInteractions + kiaraConversationMemory.turnCount + step) % Math.min(3, sorted.length);
-                        nextWord = sorted[pickIdx]?.[0];
-                    }
-
-                    if (!nextWord && this.coOccurrence[current]) {
-                        const coSorted = Object.entries(this.coOccurrence[current]).sort((a, b) => b[1] - a[1]);
-                        nextWord = coSorted.find(([w]) => !visited.has(w))?.[0];
-                    }
-
-                    if (!nextWord || visited.has(nextWord)) break;
-                    built.push(nextWord);
-                    visited.add(nextWord);
-                    current = nextWord;
-                }
-
-                if (built.length < 3) {
-                    return GrammarEnglishEngine.composeGrammaticalSentence(
-                        [...candidates, ...Object.keys(this.tokenFreq).slice(-4)],
-                        candidates[0] || 'natural language'
-                    );
-                }
-
-                while (built.length > 2) {
-                    const last = built[built.length - 1];
-                    if (
-                        GrammarEnglishEngine.PREPOSITIONS.has(last) ||
-                        GrammarEnglishEngine.DETERMINERS.has(last) ||
-                        GrammarEnglishEngine.CONJUNCTIONS.has(last)
-                    ) {
-                        built.pop();
-                    } else {
-                        break;
-                    }
-                }
-
-                return GrammarEnglishEngine.polishEnglish(built.join(' '));
-            }
-
-            reflectPerspective(statement) {
-                const cleaned = String(statement || '').trim().replace(/[.!?]+$/, '');
-                if (!cleaned) return "";
-                const words = cleaned.split(/\s+/);
-                const mapped = words.map((w, idx) => {
-                    const low = w.toLowerCase();
-                    if (low === "i" || low === "i'm") {
-                        return low === "i'm" ? (idx === 0 ? "You're" : "you're") : (idx === 0 ? "You" : "you");
-                    }
-                    if (low === "me") return "you";
-                    if (low === "my") return idx === 0 ? "Your" : "your";
-                    if (low === "mine") return "yours";
-                    if (low === "you" || low === "you're") {
-                        return low === "you're" ? (idx === 0 ? "I'm" : "I'm") : "I";
-                    }
-                    if (low === "your") return idx === 0 ? "My" : "my";
-                    return w;
-                });
-
-                let out = mapped.join(' ');
-                out = out
-                    .replace(/\byou am\b/gi, "you are")
-                    .replace(/\bI are\b/g, "I am")
-                    .replace(/\byou was\b/gi, "you were")
-                    .replace(/\bI were\b/g, "I was");
-                return GrammarEnglishEngine.polishEnglish(out);
-            }
-
-            formatMemoryContext() {
-                const pairs = Object.entries(userMemories || {})
-                    .filter(([k]) => k !== 'user_name')
-                    .map(([k, v]) => `your ${k.replace(/_/g, ' ')} is ${v}`);
-                if (pairs.length === 0) return "";
-                return ` I also remember that ${pairs.slice(0, 3).join(', ')}.`;
-            }
-
-            generateIdentityResponse(userPrompt) {
-                const lower = String(userPrompt || '').toLowerCase();
-                const asksName = /\b(your name|who are you|who is kiara|who is she)\b/.test(lower);
-                const asksCapabilities = /\b(what can you do|why use you|why kiara|why are you here|help)\b/.test(lower);
-
-                const seedSet = asksName
-                    ? ['kiara', 'guide', 'english']
-                    : asksCapabilities
-                        ? ['filters', 'wishlist', 'learn', 'games']
-                        : ['gradient', 'backpropagation', 'grammar', 'semantic'];
-
-                const synthesizedFragment = this.synthesizeClauseFromSeed(seedSet, 12);
-                const activeCount = gamesData.length || FALLBACK_CATALOG.length;
-                const userPrefix = userMemories.user_name ? ` ${userMemories.user_name},` : "";
-                const memSuffix = this.formatMemoryContext();
-
-                if (asksName && !asksCapabilities) {
-                    return GrammarEnglishEngine.polishEnglish(
-                        `My name is **Kiara**—${userPrefix ? `${userPrefix} ` : ""}I am your local free-game & demo guide across **${activeCount}** catalog titles and **${Object.keys(this.tokenFreq).length}** learned terms. Currently running in **${engineMode.toUpperCase()}** mode.${synthesizedFragment ? ` ${synthesizedFragment}` : ""}${memSuffix}`
-                    );
-                }
-
-                if (asksCapabilities) {
-                    return GrammarEnglishEngine.polishEnglish(
-                        `I'm **Kiara**. I filter free games, giveaways, and demos deterministically by storage, platform, and type, rank top matches with vectors + Markov + MLP, and optionally run **SmolLM2** locally in a Web Worker.${synthesizedFragment ? ` ${synthesizedFragment}` : ""}${memSuffix}`
-                    );
-                }
-
-                return GrammarEnglishEngine.polishEnglish(
-                    `Retrieval stays deterministic in JS/IndexedDB while generation switches between **Fast (Markov)** and opt-in **SmolLM2** in a Web Worker, all kept local in your browser.${synthesizedFragment ? ` ${synthesizedFragment}` : ""}${memSuffix}`
-                );
-            }
-
-            generateConversationalReply(userPrompt, learnedMemories = []) {
-                const tokens = markovEngine.tokenize(userPrompt);
-                const lower = String(userPrompt || '').toLowerCase().trim();
-                const isQuestion = /\?$/.test(lower) || /^(who|what|when|where|why|how|can|could|would|do|does|did|is|are)\b/.test(lower);
-
-                if (learnedMemories.length > 0) {
-                    const reflected = this.reflectPerspective(userPrompt);
-                    const synth = this.synthesizeClauseFromSeed(tokens, 10);
-                    return GrammarEnglishEngine.polishEnglish(
-                        `Got it—I saved **${learnedMemories.join(', ')}** in memory. ${reflected}${synth ? ` ${synth}` : ''}`
-                    );
-                }
-
-                const synth = this.synthesizeClauseFromSeed(tokens, 12);
-                const grammarBridge = GrammarEnglishEngine.composeGrammaticalSentence(tokens, tokens[0] || 'this topic');
-                if (synth || grammarBridge) {
-                    return GrammarEnglishEngine.polishEnglish(
-                        `${synth || grammarBridge} ${isQuestion ? "Tell me what storage limit, platform, or free game type you want and I'll narrow it down." : "Want me to find matching free games or demos for this?"}`
-                    );
-                }
-
-                return GrammarEnglishEngine.polishEnglish(
-                    `I'm tracking **${tokens.slice(0, 3).join(', ') || 'your message'}** locally. Ask me for free games/demos or teach me a sentence`
-                );
-            }
-
-            exportJSON() {
-                return JSON.stringify({
-                    app: "Q-Way Kiara NLP Knowledge Pack",
-                    version: 3,
-                    exportedAt: new Date().toISOString(),
-                    engineMode,
-                    memories: userMemories,
-                    patterns: {
-                        tokenFreq: this.tokenFreq,
-                        posLexicon: this.posLexicon,
-                        coOccurrence: this.coOccurrence,
-                        learnedConceptAssociations: this.learnedConceptAssociations,
-                        phraseTransitions: this.phraseTransitions,
-                        sentencePool: this.sentencePool,
-                        totalInteractions: this.totalInteractions
-                    },
-                    mlpWeights: {
-                        W1: mlpRanker.W1, b1: mlpRanker.b1,
-                        W2: mlpRanker.W2, b2: mlpRanker.b2,
-                        W3: mlpRanker.W3, b3: mlpRanker.b3,
-                        trainSteps: mlpRanker.trainSteps
-                    }
-                }, null, 2);
-            }
-
-            importJSON(rawJson) {
-                const parsed = JSON.parse(rawJson);
-                const pat = parsed.patterns || parsed;
-                if (!pat || typeof pat !== 'object') {
-                    throw new Error("Invalid Kiara pattern format");
-                }
-                if (parsed.memories && typeof parsed.memories === 'object') {
-                    userMemories = { ...userMemories, ...parsed.memories };
-                    safeStorageSet('qway_kiara_memories_v1', userMemories);
-                    renderSavedMemoriesUI();
-                }
-                if (pat.tokenFreq) {
-                    Object.entries(pat.tokenFreq).forEach(([k, v]) => {
-                        this.tokenFreq[k] = Math.max(this.tokenFreq[k] || 0, Number(v) || 0);
-                    });
-                }
-                if (pat.posLexicon && typeof pat.posLexicon === 'object') {
-                    this.posLexicon = { ...this.posLexicon, ...pat.posLexicon };
-                }
-                if (pat.coOccurrence) {
-                    Object.entries(pat.coOccurrence).forEach(([k, map]) => {
-                        if (!this.coOccurrence[k]) this.coOccurrence[k] = {};
-                        Object.entries(map || {}).forEach(([nk, nv]) => {
-                            this.coOccurrence[k][nk] = Math.max(this.coOccurrence[k][nk] || 0, Number(nv) || 0);
-                        });
-                    });
-                }
-                if (pat.learnedConceptAssociations) {
-                    Object.entries(pat.learnedConceptAssociations).forEach(([k, cmap]) => {
-                        if (!this.learnedConceptAssociations[k]) this.learnedConceptAssociations[k] = {};
-                        Object.entries(cmap || {}).forEach(([ck, cv]) => {
-                            this.learnedConceptAssociations[k][ck] = Math.max(this.learnedConceptAssociations[k][ck] || 0, Number(cv) || 0);
-                        });
-                    });
-                }
-                if (pat.phraseTransitions) {
-                    Object.entries(pat.phraseTransitions).forEach(([k, pmap]) => {
-                        if (!this.phraseTransitions[k]) this.phraseTransitions[k] = {};
-                        Object.entries(pmap || {}).forEach(([pk, pv]) => {
-                            this.phraseTransitions[k][pk] = Math.max(this.phraseTransitions[k][pk] || 0, Number(pv) || 0);
-                        });
-                    });
-                }
-                if (Array.isArray(pat.sentencePool)) {
-                    pat.sentencePool.forEach(s => {
-                        if (typeof s === 'string' && !this.sentencePool.includes(s)) {
-                            this.sentencePool.push(s);
-                        }
-                    });
-                }
-                this.totalInteractions = Math.max(this.totalInteractions, Number(pat.totalInteractions) || 1);
-                this.savePatterns();
-            }
-        }
-
-        // =====================================================================
-        // 3. N-GRAM MARKOV + BACKPROP MLP + DATA-ANCHORED FAST WRITER + SMOLLM2 WORKER
-        // =====================================================================
-        class NGramMarkovChain {
+        class FastMarkovEngine {
             constructor() {
                 this.unigrams = {};
                 this.bigrams = {};
@@ -1125,17 +647,6 @@
                     .replace(/[^a-z0-9\s]/g, ' ')
                     .split(/\s+/)
                     .filter(w => w.length > 1 && !STOP_WORDS.has(w));
-            }
-
-            charNGrams(text, n = 3) {
-                const clean = (text || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                const grams = new Set();
-                if (clean.length < n) {
-                    if (clean) grams.add(clean);
-                    return grams;
-                }
-                for (let i = 0; i <= clean.length - n; i++) grams.add(clean.slice(i, i + n));
-                return grams;
             }
 
             trainSequence(tokens, weight = 1) {
@@ -1155,6 +666,24 @@
                         this.trigrams[prev2][t1] = (this.trigrams[prev2][t1] || 0) + weight;
                     }
                 }
+            }
+
+            rebuildFromUserSignals() {
+                this.unigrams = {};
+                this.bigrams = {};
+                this.trigrams = {};
+                this.totalUnigrams = 0;
+
+                interactionSequence.forEach((gameId, idx) => {
+                    const g = gamesData.find(item => item.id === gameId);
+                    if (g) {
+                        const w = 1 + (idx / Math.max(1, interactionSequence.length));
+                        this.trainSequence(this.tokenize(`${g.genre} ${g.similarTo} ${g.playMode} ${g.title}`), w);
+                    }
+                });
+                wishlist.forEach(w => this.trainSequence(this.tokenize(`${w.genre} ${w.similarTo} ${w.features} ${w.playMode}`), 2.5));
+                downloaded.forEach(d => this.trainSequence(this.tokenize(`${d.genre} ${d.similarTo} ${d.features}`), 1.8));
+                searchHistory.slice().reverse().forEach(term => this.trainSequence(this.tokenize(term), 1.4));
             }
 
             scoreCandidateTokens(contextTokens, candidateTokens) {
@@ -1178,192 +707,296 @@
                 return Math.min(1, (scoreSum / candidateTokens.length) * 6.5);
             }
 
-            charNGramSimilarity(queryText, targetText) {
-                const qGrams = this.charNGrams(queryText, 3);
-                const tGrams = this.charNGrams(targetText, 3);
-                if (!qGrams.size || !tGrams.size) return 0;
-                let inter = 0;
-                qGrams.forEach(g => { if (tGrams.has(g)) inter++; });
-                return inter / Math.sqrt(qGrams.size * tGrams.size);
+            runFastModeQuery(intent) {
+                this.rebuildFromUserSignals();
+                let pool = gamesData.filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
+                if (intent.offlineOnly) pool = pool.filter(g => g.playMode.toLowerCase().includes('offline'));
+                if (intent.onlineOnly) pool = pool.filter(g => g.playMode.toLowerCase() !== 'offline');
+                if (intent.maxSizeGB !== null) pool = pool.filter(g => g.sizeGB <= intent.maxSizeGB);
+                if (intent.minSizeGB !== null) pool = pool.filter(g => g.sizeGB >= intent.minSizeGB);
+                if (intent.platform) pool = pool.filter(g => g.platform.toLowerCase() === intent.platform.toLowerCase());
+                if (intent.freeType) pool = pool.filter(g => g.freeType === intent.freeType);
+
+                let relaxed = false;
+                if (pool.length === 0) {
+                    pool = gamesData.filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
+                    relaxed = true;
+                }
+
+                const ctxTokens = intent.queryTokens.length > 0
+                    ? intent.queryTokens
+                    : this.tokenize(wishlist.map(w => `${w.genre} ${w.title}`).join(' '));
+
+                const scored = pool.map(game => {
+                    const gTokens = this.tokenize(`${game.title} ${game.genre} ${game.features} ${game.playMode} ${game.platform}`);
+                    const mScore = this.scoreCandidateTokens(ctxTokens, gTokens);
+                    let directHits = 0;
+                    ctxTokens.forEach(t => { if (gTokens.includes(t)) directHits++; });
+                    const lexScore = ctxTokens.length ? directHits / ctxTokens.length : 0.35;
+                    const finalScore = (0.55 * lexScore) + (0.45 * mScore);
+                    return {
+                        game,
+                        score: Math.max(0.60, Math.min(0.98, finalScore + 0.35)),
+                        why: `${game.freeType.toUpperCase()} • ${game.approxSize} • ${game.playMode}`
+                    };
+                }).sort((a, b) => b.score - a.score);
+
+                const top = scored.slice(0, 4);
+                const listSummary = top.map(m => `**${m.game.title}** (${m.game.freeType.toUpperCase()}, ${m.game.approxSize})`).join(', ');
+                const prefix = relaxed ? "No exact match for all filters, so here are the closest free matches: " : "Fast Markov matches: ";
+                return { scored, topMatches: top, replyText: `${prefix}${listSummary}.` };
             }
         }
 
-        class ThreeLayerMLP {
-            constructor(inputSize = 9, h1Size = 16, h2Size = 8) {
-                this.inputSize = inputSize;
-                this.h1Size = h1Size;
-                this.h2Size = h2Size;
-                this.lr = 0.045;
-                this.l2Reg = 0.0005;
-                this.trainSteps = 1;
-                this.lastLoss = 0;
-                this.loadOrInitWeights();
+        const fastMarkovEngine = new FastMarkovEngine();
+
+        // =====================================================================
+        // 3. INDEXEDDB VECTOR RAG STORE + SCROLLLLM WEB WORKER BRIDGE
+        // =====================================================================
+        class IndexedDBVectorRAGStore {
+            constructor(dbName = 'qway_scrollllm_vector_rag_v1', version = 1) {
+                this.dbName = dbName;
+                this.version = version;
+                this.db = null;
+                this.vectorRecords = [];
+                this.readyPromise = this.openDB();
             }
 
-            loadOrInitWeights() {
-                const parsed = safeStorageGet('qway_kiara_mlp_v2', null);
-                if (parsed && parsed.W1 && parsed.W2 && parsed.W3 && parsed.W1[0]?.length === this.inputSize) {
-                    this.W1 = parsed.W1; this.b1 = parsed.b1;
-                    this.W2 = parsed.W2; this.b2 = parsed.b2;
-                    this.W3 = parsed.W3; this.b3 = parsed.b3;
-                    this.trainSteps = parsed.trainSteps || 1;
-                    this.lastLoss = parsed.lastLoss || 0;
-                    return;
-                }
-                const randMat = (r, c, s) => Array.from({ length: r }, () => Array.from({ length: c }, () => (Math.random() * 2 - 1) * s));
-                this.W1 = randMat(this.h1Size, this.inputSize, 0.35);
-                this.b1 = new Array(this.h1Size).fill(0.05);
-                this.W2 = randMat(this.h2Size, this.h1Size, 0.35);
-                this.b2 = new Array(this.h2Size).fill(0.05);
-                this.W3 = new Array(this.h2Size).fill(0.35);
-                this.b3 = -0.25;
-                this.trainSteps = 1;
-            }
-
-            saveWeights() {
-                safeStorageSet('qway_kiara_mlp_v2', {
-                    W1: this.W1, b1: this.b1,
-                    W2: this.W2, b2: this.b2,
-                    W3: this.W3, b3: this.b3,
-                    trainSteps: this.trainSteps,
-                    lastLoss: this.lastLoss
+            openDB() {
+                return new Promise((resolve) => {
+                    if (typeof indexedDB === 'undefined') { resolve(null); return; }
+                    try {
+                        const req = indexedDB.open(this.dbName, this.version);
+                        req.onupgradeneeded = (event) => {
+                            const db = event.target.result;
+                            if (!db.objectStoreNames.contains('free_games_vectors')) {
+                                db.createObjectStore('free_games_vectors', { keyPath: 'id' });
+                            }
+                        };
+                        req.onsuccess = (event) => {
+                            this.db = event.target.result;
+                            this.loadAllRecords().finally(() => resolve(this.db));
+                        };
+                        req.onerror = () => resolve(null);
+                    } catch (e) { resolve(null); }
                 });
             }
 
-            leakyRelu(x) { return x > 0 ? x : 0.01 * x; }
-            dLeakyRelu(x) { return x > 0 ? 1 : 0.01; }
-            sigmoid(x) { return 1 / (1 + Math.exp(-Math.max(-15, Math.min(15, x)))); }
-
-            forward(x) {
-                const z1 = new Array(this.h1Size), a1 = new Array(this.h1Size);
-                for (let i = 0; i < this.h1Size; i++) {
-                    let s = this.b1[i];
-                    for (let j = 0; j < this.inputSize; j++) s += this.W1[i][j] * (x[j] || 0);
-                    z1[i] = s; a1[i] = this.leakyRelu(s);
-                }
-                const z2 = new Array(this.h2Size), a2 = new Array(this.h2Size);
-                for (let i = 0; i < this.h2Size; i++) {
-                    let s = this.b2[i];
-                    for (let j = 0; j < this.h1Size; j++) s += this.W2[i][j] * a1[j];
-                    z2[i] = s; a2[i] = this.leakyRelu(s);
-                }
-                let z3 = this.b3;
-                for (let i = 0; i < this.h2Size; i++) z3 += this.W3[i] * a2[i];
-                return { x, z1, a1, z2, a2, z3, out: this.sigmoid(z3) };
+            async loadAllRecords() {
+                if (!this.db) return [];
+                return new Promise((resolve) => {
+                    try {
+                        const tx = this.db.transaction('free_games_vectors', 'readonly');
+                        const req = tx.objectStore('free_games_vectors').getAll();
+                        req.onsuccess = () => {
+                            this.vectorRecords = Array.isArray(req.result) ? req.result : [];
+                            this.refreshStatsUI();
+                            resolve(this.vectorRecords);
+                        };
+                        req.onerror = () => resolve([]);
+                    } catch (e) { resolve([]); }
+                });
             }
 
-            predict(x) { return this.forward(x).out; }
+            async saveCatalogWithVectors(games = []) {
+                this.vectorRecords = games.map(g => ({ ...g }));
+                this.refreshStatsUI();
+                await this.readyPromise;
+                if (!this.db) return;
+                return new Promise((resolve) => {
+                    try {
+                        const tx = this.db.transaction('free_games_vectors', 'readwrite');
+                        const store = tx.objectStore('free_games_vectors');
+                        store.clear();
+                        games.forEach(g => store.put(g));
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    } catch (e) { resolve(); }
+                });
+            }
 
-            trainSample(x, target) {
-                const c = this.forward(x);
-                const err = c.out - target;
-                this.lastLoss = 0.5 * err * err;
-                const dz3 = err * c.out * (1 - c.out);
-                const da2 = new Array(this.h2Size);
-                for (let i = 0; i < this.h2Size; i++) {
-                    da2[i] = dz3 * this.W3[i];
-                    this.W3[i] -= this.lr * (dz3 * c.a2[i] + this.l2Reg * this.W3[i]);
+            refreshStatsUI() {
+                const statsEl = document.getElementById('kiara-pattern-stats');
+                if (!statsEl) return;
+                const dims = this.vectorRecords[0]?.embedding?.length || 64;
+                statsEl.textContent = `${this.vectorRecords.length} IndexedDB vectors (${dims}d)`;
+            }
+
+            // Pure Semantic Vector Retrieval + Hard Constraint Filtering (No keyword reliance)
+            async semanticVectorRetrieve(queryText, intent, topK = 4) {
+                await this.readyPromise;
+                let sourceGames = this.vectorRecords.length > 0 ? this.vectorRecords : gamesData;
+                if (!sourceGames.length) {
+                    ensureCatalogAvailable();
+                    sourceGames = gamesData;
                 }
-                this.b3 -= this.lr * dz3;
-                const dz2 = new Array(this.h2Size);
-                const da1 = new Array(this.h1Size).fill(0);
-                for (let i = 0; i < this.h2Size; i++) {
-                    dz2[i] = da2[i] * this.dLeakyRelu(c.z2[i]);
-                    for (let j = 0; j < this.h1Size; j++) {
-                        da1[j] += dz2[i] * this.W2[i][j];
-                        this.W2[i][j] -= this.lr * (dz2[i] * c.a1[j] + this.l2Reg * this.W2[i][j]);
-                    }
-                    this.b2[i] -= this.lr * dz2[i];
+
+                // 1. Deterministic hard rules on structured fields
+                let candidates = sourceGames.filter(g => {
+                    if (!['f2p', 'giveaway', 'demo'].includes(g.freeType)) return false;
+                    if (intent.offlineOnly && !g.playMode.toLowerCase().includes('offline')) return false;
+                    if (intent.onlineOnly && g.playMode.toLowerCase() === 'offline') return false;
+                    if (intent.maxSizeGB !== null && g.sizeGB > intent.maxSizeGB) return false;
+                    if (intent.minSizeGB !== null && g.sizeGB < intent.minSizeGB) return false;
+                    if (intent.platform && g.platform.toLowerCase() !== intent.platform.toLowerCase()) return false;
+                    if (intent.freeType && g.freeType !== intent.freeType) return false;
+                    return true;
+                });
+
+                let relaxed = false;
+                if (candidates.length === 0) {
+                    candidates = sourceGames.filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
+                    relaxed = true;
                 }
-                for (let i = 0; i < this.h1Size; i++) {
-                    const dz1 = da1[i] * this.dLeakyRelu(c.z1[i]);
-                    for (let j = 0; j < this.inputSize; j++) {
-                        this.W1[i][j] -= this.lr * (dz1 * (x[j] || 0) + this.l2Reg * this.W1[i][j]);
-                    }
-                    this.b1[i] -= this.lr * dz1;
+
+                // 2. Embed query into dense semantic vector space (using neural embedder if loaded, else 64d semantic projection)
+                const dims = candidates[0]?.embedding?.length || 64;
+                let queryEmbedding = null;
+                if (scrollLLMLoaded && dims === 384) {
+                    queryEmbedding = await requestWorkerEmbedding(queryText);
                 }
-                this.trainSteps++;
+                if (!queryEmbedding || queryEmbedding.length !== dims) {
+                    queryEmbedding = computeSemanticVector(queryText, 64);
+                }
+
+                // 3. Cosine similarity across IndexedDB vectors
+                const ranked = candidates.map(game => {
+                    const gameVec = (game.embedding && game.embedding.length === queryEmbedding.length)
+                        ? game.embedding
+                        : computeSemanticVector(`${game.title} ${game.freeType} ${game.genre} ${game.features} ${game.similarTo} ${game.playMode}`, queryEmbedding.length);
+
+                    const cosSim = Math.max(0, cosineVecSimilarity(queryEmbedding, gameVec));
+                    const normalizedScore = Math.max(0.60, Math.min(0.99, 0.52 + (cosSim * 0.48)));
+
+                    return {
+                        game,
+                        score: normalizedScore,
+                        cosine: cosSim,
+                        why: `Semantic ${(cosSim * 100).toFixed(0)}% • ${game.freeType.toUpperCase()} • ${game.approxSize}`
+                    };
+                }).sort((a, b) => b.cosine - a.cosine);
+
+                return {
+                    scored: ranked,
+                    topMatches: ranked.slice(0, topK),
+                    relaxed
+                };
             }
         }
 
-        const markovEngine = new NGramMarkovChain();
-        const mlpRanker = new ThreeLayerMLP(9, 16, 8);
-        const nlpLearner = new AdaptiveNLPLearner();
+        const vectorRagStore = new IndexedDBVectorRAGStore();
 
-        function generateDataAnchoredMarkovSummary(topMatches, intent = {}) {
-            if (!topMatches || topMatches.length === 0) {
-                return "No matching free games or demos fit your current filters.";
-            }
-            const lines = topMatches.map(m => {
-                const g = m.game;
-                return `${g.title} is a ${g.freeType.toUpperCase()} title on ${g.platform} needing ${g.approxSize} (${g.playMode}).`;
-            });
-            const lead = topMatches[0].game;
-            const limitNote = intent.maxSizeGB !== null ? ` within ${intent.maxSizeGB} GB` : "";
-            const chainNote = nlpLearner.synthesizeClauseFromSeed([lead.genre.split(' ')[0], lead.platform.toLowerCase()], 8);
-            return GrammarEnglishEngine.polishEnglish(
-                `Top free matches${limitNote}: **${topMatches.map(m => `${m.game.title} (${m.game.freeType.toUpperCase()}, ${m.game.approxSize})`).join(' · ')}**. ${chainNote || lines[0]}`
-            );
-        }
-
-        function ensureSmolLM2Worker() {
-            if (smollmWorker) return smollmWorker;
+        function ensureScrollLLMWorker() {
+            if (scrollLLMWorker) return scrollLLMWorker;
             try {
-                smollmWorker = new Worker('./smollm-worker.js', { type: 'module' });
-                smollmWorker.onmessage = (event) => {
-                    const { type, text, modelId, error } = event.data || {};
+                scrollLLMWorker = new Worker('./smollm-worker.js', { type: 'module' });
+                scrollLLMWorker.onmessage = (event) => {
+                    const { type, reqId, text, embedding, embeddings, modelId, error } = event.data || {};
                     const progEl = document.getElementById('smollm-progress-text');
                     const unloadBtn = document.getElementById('unload-smollm-btn');
 
                     if (type === 'PROGRESS' && progEl) {
-                        progEl.textContent = text || 'Loading SmolLM2...';
+                        progEl.textContent = text || 'Loading ScrollLLM & Semantic Embedder...';
                     } else if (type === 'LOADED') {
-                        smollmLoaded = true;
+                        scrollLLMLoaded = true;
                         if (unloadBtn) unloadBtn.classList.remove('hidden');
-                        if (progEl) progEl.textContent = `Loaded locally: ${modelId}`;
-                        showToast(`SmolLM2 ready (${modelId})`);
+                        if (progEl) progEl.textContent = `ScrollLLM Ready (${modelId}) + 384d Neural Vectors`;
+                        // Automatically switch into ScrollLLM mode once loaded as requested
+                        switchEngineMode('scrollllm');
+                        upgradeCatalogToNeuralVectors();
+                        showToast(`ScrollLLM active! Markov chain disabled.`);
                     } else if (type === 'UNLOADED') {
-                        smollmLoaded = false;
+                        scrollLLMLoaded = false;
                         if (unloadBtn) unloadBtn.classList.add('hidden');
-                        if (engineMode === 'smollm2') switchEngineMode('fast');
-                        if (progEl) progEl.textContent = 'SmolLM2 unloaded; memory released.';
+                        switchEngineMode('fast');
+                        if (progEl) progEl.textContent = 'ScrollLLM unloaded; switched back to Fast (Markov).';
+                    } else if (type === 'EMBEDDING_RESULT' && reqId && pendingWorkerRequests.has(reqId)) {
+                        const { resolve } = pendingWorkerRequests.get(reqId);
+                        pendingWorkerRequests.delete(reqId);
+                        resolve(embedding || null);
+                    } else if (type === 'BATCH_EMBEDDINGS_RESULT' && reqId && pendingWorkerRequests.has(reqId)) {
+                        const { resolve } = pendingWorkerRequests.get(reqId);
+                        pendingWorkerRequests.delete(reqId);
+                        resolve(embeddings || null);
+                    } else if (type === 'RESULT' && reqId && pendingWorkerRequests.has(reqId)) {
+                        const { resolve } = pendingWorkerRequests.get(reqId);
+                        pendingWorkerRequests.delete(reqId);
+                        resolve(text);
                     } else if (type === 'ERROR') {
-                        if (progEl) progEl.textContent = `SmolLM2 error: ${error}`;
-                        if (engineMode === 'smollm2') switchEngineMode('fast');
+                        if (reqId && pendingWorkerRequests.has(reqId)) {
+                            const { reject } = pendingWorkerRequests.get(reqId);
+                            pendingWorkerRequests.delete(reqId);
+                            reject(new Error(error || 'ScrollLLM worker error'));
+                        } else if (progEl) {
+                            progEl.textContent = `ScrollLLM error: ${error}`;
+                        }
                     }
                 };
             } catch (e) {
-                smollmWorker = null;
+                scrollLLMWorker = null;
             }
-            return smollmWorker;
+            return scrollLLMWorker;
         }
 
-        function downloadSmolLM2Model() {
+        function postWorkerRequest(type, payload) {
+            return new Promise((resolve, reject) => {
+                const worker = ensureScrollLLMWorker();
+                if (!worker) return reject(new Error("Web Worker unavailable"));
+                const reqId = `req_${++workerReqCounter}`;
+                pendingWorkerRequests.set(reqId, { resolve, reject });
+                worker.postMessage({ type, reqId, payload });
+            });
+        }
+
+        async function requestWorkerEmbedding(text) {
+            try {
+                return await postWorkerRequest('EMBED_QUERY', { text });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function upgradeCatalogToNeuralVectors() {
+            if (!scrollLLMLoaded || !gamesData.length) return;
+            try {
+                const docs = gamesData.map(g =>
+                    `${g.title}. ${g.freeType.toUpperCase()} on ${g.platform}. Genre: ${g.genre}. Mode: ${g.playMode}. Storage: ${g.approxSize}. ${g.features} Similar to ${g.similarTo}.`
+                );
+                const neuralVecs = await postWorkerRequest('EMBED_DOCS', { docs });
+                if (Array.isArray(neuralVecs) && neuralVecs.length === gamesData.length) {
+                    gamesData = gamesData.map((g, idx) => ({
+                        ...g,
+                        embedding: Array.isArray(neuralVecs[idx]) ? neuralVecs[idx] : g.embedding
+                    }));
+                    await vectorRagStore.saveCatalogWithVectors(gamesData);
+                }
+            } catch (e) {}
+        }
+
+        function downloadScrollLLMModel() {
             const sel = document.getElementById('smollm-model-select');
             if (sel) {
                 smollmModelId = sel.value;
                 safeStorageSet('qway_smollm_model', smollmModelId);
             }
-            const worker = ensureSmolLM2Worker();
+            const worker = ensureScrollLLMWorker();
             if (!worker) {
                 showToast("Web Worker unavailable—staying on Fast (Markov).");
                 return;
             }
-            document.getElementById('smollm-progress-text').textContent = `Downloading ${smollmModelId}...`;
+            document.getElementById('smollm-progress-text').textContent = `Downloading ${smollmModelId} + Semantic Embedder...`;
             worker.postMessage({ type: 'LOAD', payload: { modelId: smollmModelId } });
         }
 
-        function unloadSmolLM2Model() {
-            if (smollmWorker) {
-                smollmWorker.postMessage({ type: 'UNLOAD' });
-            }
-            smollmLoaded = false;
+        function unloadScrollLLMModel() {
+            if (scrollLLMWorker) scrollLLMWorker.postMessage({ type: 'UNLOAD' });
+            scrollLLMLoaded = false;
             switchEngineMode('fast');
         }
 
         function switchEngineMode(nextMode) {
-            if (nextMode === 'smollm2' && !smollmLoaded) {
-                showToast("Click 'Download AI Model' first to load SmolLM2.");
+            if (nextMode === 'scrollllm' && !scrollLLMLoaded) {
+                showToast("Click 'Download & Load' first to activate ScrollLLM.");
                 nextMode = 'fast';
             }
             engineMode = nextMode;
@@ -1373,303 +1006,20 @@
             if (modeSel) modeSel.value = engineMode;
 
             const badge = document.getElementById('kiara-engine-badge');
+            const summary = document.getElementById('kiara-control-summary');
             if (badge) {
-                badge.textContent = engineMode === 'smollm2' ? 'SmolLM2 (Local)' : 'Fast (Markov)';
+                badge.textContent = engineMode === 'scrollllm' ? 'ScrollLLM (RAG)' : 'Fast (Markov)';
             }
-        }
-
-        function runSmolLM2Generation(topMatches, userPrompt, intent) {
-            return new Promise((resolve, reject) => {
-                const worker = ensureSmolLM2Worker();
-                if (!worker || !smollmLoaded) {
-                    reject(new Error("SmolLM2 not loaded"));
-                    return;
-                }
-                const compactTopK = (topMatches || []).slice(0, 4).map(m => ({
-                    title: m.game.title,
-                    freeType: m.game.freeType,
-                    platform: m.game.platform,
-                    approxSize: m.game.approxSize,
-                    playMode: m.game.playMode,
-                    genre: m.game.genre
-                }));
-
-                const onMsg = (event) => {
-                    const { type, text, error } = event.data || {};
-                    if (type === 'RESULT') {
-                        worker.removeEventListener('message', onMsg);
-                        resolve(text);
-                    } else if (type === 'ERROR') {
-                        worker.removeEventListener('message', onMsg);
-                        reject(new Error(error || 'Generation error'));
-                    }
-                };
-                worker.addEventListener('message', onMsg);
-                worker.postMessage({
-                    type: 'GENERATE',
-                    payload: {
-                        prompt: userPrompt,
-                        topGames: compactTopK,
-                        maxStorageGB: intent.maxSizeGB ?? freeDiskGB ?? 'any'
-                    }
-                });
-            });
-        }
-
-        function ensureCatalogAvailable() {
-            if (!Array.isArray(gamesData) || gamesData.length === 0) {
-                buildCatalogFromDataset();
+            if (summary && !kiaraFilterState.active) {
+                summary.textContent = engineMode === 'scrollllm'
+                    ? 'ScrollLLM active: Pure Vector RAG + Local LLM (Markov bypassed)'
+                    : 'Fast mode: Lightweight Markov matcher active';
             }
-        }
-
-        function getGameSemanticText(game) {
-            return `${game.title} ${game.freeType} ${game.genre} ${game.features} ${game.similarTo} ${game.playMode} ${game.platform}`;
-        }
-
-        function detectConceptsForText(text, useLearned = true) {
-            const tokens = markovEngine.tokenize(text);
-            const scores = {};
-            Object.keys(BASE_SEMANTIC_CONCEPTS).forEach(k => { scores[k] = 0; });
-
-            tokens.forEach(tok => {
-                Object.keys(BASE_SEMANTIC_CONCEPTS).forEach(concept => {
-                    if (BASE_SEMANTIC_CONCEPTS[concept].some(kw => tok.includes(kw) || kw.includes(tok))) {
-                        scores[concept] += 1;
-                    }
-                });
-                if (useLearned && nlpLearner.learnedConceptAssociations[tok]) {
-                    Object.entries(nlpLearner.learnedConceptAssociations[tok]).forEach(([cKey, w]) => {
-                        if (scores[cKey] !== undefined) scores[cKey] += w;
-                    });
-                }
-            });
-
-            return Object.entries(scores)
-                .filter(([, v]) => v > 0.35)
-                .sort((a, b) => b[1] - a[1])
-                .map(([k]) => k);
-        }
-
-        function computeConceptProfile(tokens) {
-            const profile = {};
-            const keys = Object.keys(BASE_SEMANTIC_CONCEPTS);
-            keys.forEach(k => { profile[k] = 0; });
-
-            tokens.forEach(tok => {
-                keys.forEach(concept => {
-                    if (BASE_SEMANTIC_CONCEPTS[concept].some(kw => tok.includes(kw) || kw.includes(tok))) {
-                        profile[concept] += 1;
-                    }
-                });
-                if (nlpLearner.learnedConceptAssociations[tok]) {
-                    Object.entries(nlpLearner.learnedConceptAssociations[tok]).forEach(([cKey, w]) => {
-                        if (profile[cKey] !== undefined) profile[cKey] += w * 0.65;
-                    });
-                }
-            });
-            return profile;
-        }
-
-        function indexCatalogIntoKiaraNLP() {
-            if (!gamesData || gamesData.length === 0) return;
-            gamesData.forEach(g => {
-                const fullText = `${g.title} ${g.freeType} ${g.genre} ${g.features} ${g.similarTo}`;
-                const concepts = detectConceptsForText(fullText, true);
-                const words = fullText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP_WORDS.has(w));
-                words.forEach(w => {
-                    if (!nlpLearner.tokenFreq[w]) nlpLearner.tokenFreq[w] = 1;
-                    if (!nlpLearner.posLexicon[w]) nlpLearner.posLexicon[w] = GrammarEnglishEngine.tagWord(w);
-                    if (concepts.length > 0) {
-                        if (!nlpLearner.learnedConceptAssociations[w]) nlpLearner.learnedConceptAssociations[w] = {};
-                        concepts.forEach(c => {
-                            nlpLearner.learnedConceptAssociations[w][c] = Math.max(nlpLearner.learnedConceptAssociations[w][c] || 0, 0.45);
-                        });
-                    }
-                });
-            });
-            nlpLearner.refreshStatsUI();
-        }
-
-        function cosineProfiles(profA, profB) {
-            let dot = 0, magA = 0, magB = 0;
-            for (const k in profA) {
-                dot += (profA[k] || 0) * (profB[k] || 0);
-                magA += (profA[k] || 0) ** 2;
-                magB += (profB[k] || 0) ** 2;
-            }
-            if (magA === 0 || magB === 0) return 0;
-            return dot / (Math.sqrt(magA) * Math.sqrt(magB));
-        }
-
-        function rebuildMarkovModel() {
-            markovEngine.unigrams = {};
-            markovEngine.bigrams = {};
-            markovEngine.trigrams = {};
-            markovEngine.totalUnigrams = 0;
-
-            const trajectoryTokens = [];
-            interactionSequence.forEach((gameId, idx) => {
-                const g = gamesData.find(item => item.id === gameId);
-                if (g) {
-                    const recencyWeight = 1 + (idx / Math.max(1, interactionSequence.length));
-                    const gTokens = markovEngine.tokenize(`${g.genre} ${g.similarTo} ${g.playMode} ${g.title}`);
-                    markovEngine.trainSequence(gTokens, recencyWeight);
-                    trajectoryTokens.push(...gTokens.slice(0, 4));
-                }
-            });
-            if (trajectoryTokens.length > 1) markovEngine.trainSequence(trajectoryTokens, 1.2);
-
-            wishlist.forEach(w => markovEngine.trainSequence(markovEngine.tokenize(`${w.genre} ${w.similarTo} ${w.features} ${w.playMode}`), 2.5));
-            downloaded.forEach(d => markovEngine.trainSequence(markovEngine.tokenize(`${d.genre} ${d.similarTo} ${d.features}`), 1.8));
-            Object.values(userMemories || {}).forEach(val => markovEngine.trainSequence(markovEngine.tokenize(String(val)), 2.0));
-            (nlpLearner.sentencePool || []).slice(-30).forEach(sent => markovEngine.trainSequence(markovEngine.tokenize(sent), 1.1));
-            searchHistory.slice().reverse().forEach(term => markovEngine.trainSequence(markovEngine.tokenize(term), 1.4));
-        }
-
-        function extractHybridFeatureVector(game, parsedIntent = null) {
-            const gameText = getGameSemanticText(game);
-            const gameTokens = markovEngine.tokenize(gameText);
-            const gameConceptProf = computeConceptProfile(gameTokens);
-
-            const userTokens = [];
-            wishlist.forEach(w => userTokens.push(...markovEngine.tokenize(getGameSemanticText(w))));
-            downloaded.forEach(d => userTokens.push(...markovEngine.tokenize(getGameSemanticText(d))));
-            Object.values(userMemories || {}).forEach(val => userTokens.push(...markovEngine.tokenize(String(val))));
-            searchHistory.forEach(s => userTokens.push(...markovEngine.tokenize(s)));
-
-            const recentGameIds = interactionSequence.slice(-4);
-            const recentContextTokens = [];
-            recentGameIds.forEach(id => {
-                const rg = gamesData.find(g => g.id === id);
-                if (rg) recentContextTokens.push(...markovEngine.tokenize(`${rg.genre} ${rg.similarTo} ${rg.title}`));
-            });
-
-            const markovScore = markovEngine.scoreCandidateTokens(
-                recentContextTokens.length > 0 ? recentContextTokens : userTokens.slice(-6),
-                gameTokens
-            );
-
-            let overlapCount = 0;
-            if (userTokens.length > 0) {
-                const userSet = new Set(userTokens);
-                gameTokens.forEach(t => { if (userSet.has(t)) overlapCount++; });
-            }
-            const userLexicalScore = userTokens.length > 0
-                ? Math.min(1, overlapCount / Math.max(3, gameTokens.length * 0.55))
-                : 0.35;
-
-            const userConceptProf = computeConceptProfile(userTokens);
-            const conceptScore = userTokens.length > 0 ? cosineProfiles(userConceptProf, gameConceptProf) : 0.4;
-
-            let aaaScore = 0.25;
-            if (parsedIntent && parsedIntent.rawQuery) {
-                aaaScore = Math.max(
-                    markovEngine.charNGramSimilarity(parsedIntent.rawQuery, game.similarTo || ''),
-                    markovEngine.charNGramSimilarity(parsedIntent.rawQuery, game.title || '')
-                );
-            } else if (wishlist.length > 0) {
-                aaaScore = Math.max(...wishlist.map(w => markovEngine.charNGramSimilarity(w.similarTo || w.genre, game.similarTo || game.genre)));
-            }
-
-            let sizeFit = Math.max(0.1, 1 - (game.sizeGB / 110));
-            const effectiveLimit = (parsedIntent && parsedIntent.maxSizeGB !== null) ? parsedIntent.maxSizeGB : freeDiskGB;
-            if (effectiveLimit !== null && effectiveLimit > 0) {
-                sizeFit = game.sizeGB <= effectiveLimit ? 1.0 - (game.sizeGB / (effectiveLimit * 2.5)) : 0.0;
-            }
-
-            const isOfflineCapable = (game.playMode || '').toLowerCase().includes('offline');
-            let connectivityFit = isOfflineCapable ? 0.85 : 0.55;
-            if (parsedIntent) {
-                if (parsedIntent.offlineOnly) connectivityFit = isOfflineCapable ? 1.0 : 0.0;
-                else if (parsedIntent.onlineOnly) connectivityFit = !isOfflineCapable ? 1.0 : 0.5;
-            }
-
-            let platformFit = 0.6;
-            if (parsedIntent && parsedIntent.platform) {
-                platformFit = game.platform.toLowerCase() === parsedIntent.platform.toLowerCase() ? 1.0 : 0.1;
-            } else if (wishlist.length > 0) {
-                const steamPref = wishlist.filter(w => w.platform === 'Steam').length / wishlist.length;
-                platformFit = game.platform === 'Steam' ? 0.5 + 0.5 * steamPref : 0.5 + 0.5 * (1 - steamPref);
-            }
-
-            let querySemanticFit = 0.5;
-            let vectorSimScore = 0.25;
-            if (parsedIntent && parsedIntent.queryTokens.length > 0) {
-                const expandedTokens = nlpLearner.expandWithLearnedTerms(parsedIntent.queryTokens);
-                const queryVec = computeDeterministicEmbedding(`${parsedIntent.rawQuery} ${expandedTokens.join(' ')}`);
-                vectorSimScore = Math.max(0, cosineVecSimilarity(game.embedding || [], queryVec));
-
-                const qConceptProf = computeConceptProfile(expandedTokens);
-                const qConceptSim = cosineProfiles(qConceptProf, gameConceptProf);
-                const qMarkovSim = markovEngine.scoreCandidateTokens(expandedTokens, gameTokens);
-                const qCharSim = markovEngine.charNGramSimilarity(parsedIntent.rawQuery, gameText);
-
-                let directTokenHits = 0;
-                expandedTokens.forEach(qt => { if (gameText.toLowerCase().includes(qt)) directTokenHits++; });
-                const directRatio = directTokenHits / expandedTokens.length;
-
-                querySemanticFit = Math.min(1, (0.36 * directRatio) + (0.28 * qConceptSim) + (0.20 * vectorSimScore) + (0.16 * qMarkovSim));
-            } else if (wishlist.length > 0) {
-                const wishVec = computeDeterministicEmbedding(wishlist.map(w => `${w.title} ${w.genre} ${w.features}`).join(' '));
-                vectorSimScore = Math.max(0, cosineVecSimilarity(game.embedding || [], wishVec));
-            }
-
-            return [
-                markovScore,
-                userLexicalScore,
-                conceptScore,
-                aaaScore,
-                sizeFit,
-                connectivityFit,
-                platformFit,
-                querySemanticFit,
-                vectorSimScore
-            ];
-        }
-
-        function trainMLPFromUserSignals(epochs = 3) {
-            if (!gamesData || gamesData.length === 0) return;
-            rebuildMarkovModel();
-
-            const positiveIds = new Set([
-                ...wishlist.map(w => w.id),
-                ...downloaded.map(d => d.id),
-                ...interactionSequence.slice(-5)
-            ]);
-            if (positiveIds.size === 0) {
-                nlpLearner.refreshStatsUI();
-                return;
-            }
-
-            const positives = gamesData.filter(g => positiveIds.has(g.id));
-            const negatives = gamesData.filter(g => !positiveIds.has(g.id));
-
-            for (let ep = 0; ep < epochs; ep++) {
-                positives.forEach(posGame => {
-                    mlpRanker.trainSample(extractHybridFeatureVector(posGame, null), 0.94);
-                    if (negatives.length > 0) {
-                        const negGame = negatives[Math.floor(Math.random() * negatives.length)];
-                        mlpRanker.trainSample(extractHybridFeatureVector(negGame, null), 0.14);
-                    }
-                });
-            }
-
-            mlpRanker.saveWeights();
-            nlpLearner.refreshStatsUI();
-        }
-
-        function recordInteraction(gameId) {
-            if (!gameId) return;
-            interactionSequence.push(gameId);
-            if (interactionSequence.length > 25) interactionSequence.shift();
-            safeStorageSet('qway_markov_seq', interactionSequence);
-            const g = gamesData.find(item => item.id === gameId);
-            if (g) nlpLearner.observeGamePreference(g);
-            trainMLPFromUserSignals(2);
+            refreshRecommendationsFeed();
         }
 
         // =====================================================================
-        // 4. KIARA: FULL APP CONTROL, HYBRID TOP-K RETRIEVAL & GENERATION
+        // 4. INTENT PARSER & STRICT MODE ROUTING (ZERO CROSS-INTERFERENCE)
         // =====================================================================
         function resetKiaraMemory() {
             kiaraConversationMemory = {
@@ -1683,8 +1033,7 @@
                 maxSizeGB: null,
                 minSizeGB: null,
                 platform: null,
-                freeType: null,
-                userNotes: []
+                freeType: null
             };
         }
 
@@ -1708,10 +1057,8 @@
             const text = (rawInput || '').trim();
             const lower = text.toLowerCase();
 
-            const hasGameCue = /\b(game|games|demo|demos|giveaway|giveaways|f2p|free|offline|online|under|below|over|above|gb|steam|epic|shooter|fps|rpg|mmorpg|open world|action|adventure|anime|sci-?fi|survival|fast|recommend|similar|compare|ssd|free space)\b/.test(lower);
-
-            if (!hasGameCue && /\b(who are you|who is kiara|who is she|your name|what can you do|why kiara|why use you|why are you here|about kiara|how offline|how ml|how markov|mlp|gradient|backprop|smollm|how do you work|how does this work|learn english|grammar)\b/.test(lower)) {
-                return { action: 'self_or_ml_query', rawQuery: text, queryTokens: markovEngine.tokenize(text), reasons: [] };
+            if (/^(hi|hello|hey|yo|sup|hiya|good morning|good afternoon|good evening|greetings)[!.,\s]*$/i.test(text)) {
+                return { action: 'greeting', rawQuery: text, queryTokens: [], reasons: [] };
             }
 
             if (/\b(light mode|light theme|bright mode|switch to light)\b/.test(lower)) return { action: 'theme_light', rawQuery: text, queryTokens: [], reasons: [] };
@@ -1735,7 +1082,7 @@
 
             const intent = {
                 rawQuery: text,
-                queryTokens: markovEngine.tokenize(text),
+                queryTokens: fastMarkovEngine.tokenize(text),
                 offlineOnly: isFollowUpRefinement ? kiaraConversationMemory.offlineOnly : false,
                 onlineOnly: isFollowUpRefinement ? kiaraConversationMemory.onlineOnly : false,
                 maxSizeGB: isFollowUpRefinement ? kiaraConversationMemory.maxSizeGB : null,
@@ -1744,7 +1091,6 @@
                 freeType: isFollowUpRefinement ? kiaraConversationMemory.freeType : null,
                 matchedCategory: isFollowUpRefinement ? kiaraConversationMemory.lastMatchedCategory : null,
                 action: 'search',
-                isFollowUp: isFollowUpRefinement,
                 reasons: []
             };
 
@@ -1753,7 +1099,6 @@
                 return intent;
             }
             if (/\b(compare|versus|vs|side by side)\b/.test(lower)) intent.action = 'compare';
-            if (/\b(my taste|wishlist|history|for me|recommend|surprise)\b/.test(lower) && intent.queryTokens.length <= 3) intent.action = 'recommend';
 
             if (/\b(free ssd|my ssd|my drive|disk space|free space|fits my)\b/.test(lower)) {
                 intent.maxSizeGB = (freeDiskGB !== null && freeDiskGB > 0) ? freeDiskGB : 50;
@@ -1783,24 +1128,19 @@
 
             const categoryAliases = [
                 { cat: "Shooter", patterns: /\b(shooter|fps|gun|sniper|tactical|battle royale|aim)\b/ },
-                { cat: "Open World", patterns: /\b(open world|open-world|explore|wuxia|tsushima|sandbox|china)\b/ },
-                { cat: "Action-Adventure", patterns: /\b(action|adventure|superhero|story|fly|flight)\b/ },
-                { cat: "RPG.MMORPG", patterns: /\b(rpg|mmorpg|moba|dota|fantasy|hero|heroes|strategy)\b/ },
-                { cat: "Anime", patterns: /\b(anime|manga|gacha|jrpg)\b/ },
+                { cat: "Open World", patterns: /\b(open world|open-world|explore|sandbox)\b/ },
+                { cat: "Action-Adventure", patterns: /\b(action|adventure|story|hero)\b/ },
+                { cat: "RPG.MMORPG", patterns: /\b(rpg|mmorpg|moba|dota|fantasy|heroes|strategy)\b/ },
+                { cat: "Anime", patterns: /\b(anime|manga|jrpg)\b/ },
                 { cat: "SC-FI", patterns: /\b(sci-?fi|space|cyber|futuristic|mech|warframe)\b/ },
                 { cat: "Survival", patterns: /\b(survival|survive|craft|zombie)\b/ },
-                { cat: "Fast-Paced", patterns: /\b(fast|paced|speed|racing|adrenaline|intense|boss)\b/ }
+                { cat: "Fast-Paced", patterns: /\b(fast|paced|speed|intense|arcade)\b/ }
             ];
             for (const item of categoryAliases) {
                 if (item.patterns.test(lower)) {
                     intent.matchedCategory = item.cat;
                     break;
                 }
-            }
-
-            if (!hasGameCue && !intent.matchedCategory && !intent.offlineOnly && !intent.onlineOnly && intent.maxSizeGB === null && intent.minSizeGB === null && !intent.platform && !intent.freeType && intent.action === 'search') {
-                const knownGameHit = gamesData.some(g => g.title.toLowerCase().split(/\s+/).filter(w => w.length > 3).some(w => lower.includes(w)));
-                if (!knownGameHit) intent.action = 'conversational_nlp';
             }
 
             if (isFollowUpRefinement && kiaraConversationMemory.lastQueryTokens.length > 0 && intent.action === 'search') {
@@ -1827,8 +1167,7 @@
                 maxSizeGB: intent.maxSizeGB,
                 minSizeGB: intent.minSizeGB,
                 platform: intent.platform,
-                freeType: intent.freeType,
-                userNotes: kiaraConversationMemory.userNotes
+                freeType: intent.freeType
             };
 
             return intent;
@@ -1837,7 +1176,7 @@
         function isNaturalLanguageSentence(query) {
             const words = query.trim().split(/\s+/);
             if (words.length >= 3) return true;
-            return /\b(offline|under|below|small|light|like|similar|recommend|kiara|want|find|best|for me|ssd|wishlist|history|played|theme|light|dark|export|import|how|who|learn|grammar|demo|giveaway)\b/i.test(query);
+            return /\b(offline|under|below|small|light|like|similar|recommend|kiara|want|find|best|for me|ssd|wishlist|history|played|theme|light|dark|export|import|demo|giveaway)\b/i.test(query);
         }
 
         function toggleKiaraPanel(forceOpen = null) {
@@ -1854,7 +1193,7 @@
                 panel.classList.add('kiara-panel-emerge');
                 summonBtn.classList.add('scale-90', 'opacity-0', 'pointer-events-none');
 
-                nlpLearner.refreshStatsUI();
+                vectorRagStore.refreshStatsUI();
                 renderSavedMemoriesUI();
                 const messagesBox = document.getElementById('kiara-messages');
                 if (messagesBox && messagesBox.children.length === 0) appendKiaraGreeting();
@@ -1867,19 +1206,22 @@
 
         function toggleKiaraSettingsDrawer() {
             document.getElementById('kiara-settings-drawer')?.classList.toggle('hidden');
-            nlpLearner.refreshStatsUI();
+            vectorRagStore.refreshStatsUI();
             renderSavedMemoriesUI();
         }
 
         function appendKiaraGreeting() {
             const box = document.getElementById('kiara-messages');
             if (!box) return;
-            const liveIntro = nlpLearner.generateIdentityResponse("who are you and what can you do");
+            const activeCount = gamesData.length || FALLBACK_CATALOG.length;
+            const modeDesc = engineMode === 'scrollllm'
+                ? `I am currently in **ScrollLLM (Vector RAG Only)** mode—Markov text generation is completely off, and I retrieve your top matches via **IndexedDB vector embeddings** to generate fluent answers.`
+                : `I am currently in **Fast (Markov Only)** mode across **${activeCount}** free games & demos. Open the top-right sliders to download & load **ScrollLLM** for pure Vector RAG + fluent local LLM replies.`;
             box.innerHTML = `
                 <div class="flex items-start gap-2.5">
                     ${renderKiaraAvatarMini()}
                     <div class="glass-card p-3 rounded-2xl rounded-tl-sm border border-purple-400/25 space-y-1.5 text-xs leading-relaxed">
-                        <p class="text-gray-200">${escapeHtml(liveIntro.replace(/\*\*/g, ''))}</p>
+                        <p class="text-gray-200">${modeDesc.replace(/\*\*(.*?)\*\*/g, '<strong class="text-neonCyan">$1</strong>')}</p>
                     </div>
                 </div>
             `;
@@ -1917,7 +1259,11 @@
             resetKiaraMemory();
             document.getElementById('kiara-active-filter-banner')?.classList.add('hidden');
             const ctrlSum = document.getElementById('kiara-control-summary');
-            if (ctrlSum) ctrlSum.textContent = "Local retrieval + hybrid generator ready";
+            if (ctrlSum) {
+                ctrlSum.textContent = engineMode === 'scrollllm'
+                    ? 'ScrollLLM active: Pure Vector RAG + Local LLM (Markov bypassed)'
+                    : 'Fast mode: Lightweight Markov matcher active';
+            }
             document.getElementById('main-app-shell')?.classList.remove('kiara-control-glow');
             currentCategory = "Featured";
             searchQuery = "";
@@ -1949,138 +1295,138 @@
 
                 const learnedMemories = extractAndSaveMemories(userPrompt);
                 const intent = parseNaturalLanguageIntent(userPrompt);
-                const inferredConcepts = detectConceptsForText(userPrompt, true);
-                nlpLearner.observeUtterance(userPrompt, inferredConcepts, 1.2);
 
-                if (intent.action === 'self_or_ml_query') {
-                    const generatedReply = nlpLearner.generateIdentityResponse(userPrompt);
-                    nlpLearner.ingestSentenceIntoGraph(generatedReply.replace(/\*\*/g, ''), 0.8, false);
-                    appendKiaraResponseBubble(generatedReply, []);
-                    return;
-                }
-
-                if (intent.action === 'conversational_nlp') {
-                    const chatReply = nlpLearner.generateConversationalReply(userPrompt, learnedMemories);
-                    nlpLearner.ingestSentenceIntoGraph(chatReply.replace(/\*\*/g, ''), 0.7, false);
-                    appendKiaraResponseBubble(chatReply, []);
-                    return;
-                }
-
+                // App UI Commands (Shared across both modes)
                 if (intent.action === 'theme_light' || intent.action === 'theme_dark' || intent.action === 'theme_toggle') {
                     const targetMode = intent.action === 'theme_light' ? 'light' : (intent.action === 'theme_dark' ? 'dark' : (getCurrentThemeMode() === 'dark' ? 'light' : 'dark'));
                     setThemeMode(targetMode);
                     showToast(`Switched to ${targetMode} theme`);
-                    appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`Switched Q-Way to **${targetMode} mode** for you.`), []);
+                    appendKiaraResponseBubble(`Switched Q-Way to **${targetMode} mode** for you.`, []);
                     return;
                 }
-
                 if (intent.action === 'export_wishlist') {
                     exportWishlist();
-                    appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`Exported **${wishlist.length} wishlist** and **${downloaded.length} played** games as JSON.`), []);
+                    appendKiaraResponseBubble(`Exported **${wishlist.length} wishlist** and **${downloaded.length} played** games as JSON.`, []);
                     return;
                 }
-
                 if (intent.action === 'import_wishlist') {
                     const mergeBox = document.getElementById('import-merge-toggle');
                     if (mergeBox) mergeBox.checked = (intent.importMode !== 'replace');
                     triggerWishlistImport();
-                    appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`Opened backup file picker in **${intent.importMode === 'replace' ? 'replace' : 'append (merge)'}** mode.`), []);
+                    appendKiaraResponseBubble(`Opened backup file picker in **${intent.importMode === 'replace' ? 'replace' : 'append (merge)'}** mode.`, []);
                     return;
                 }
-
                 if (intent.action === 'open_sidebar_tab') {
                     switchSidebarTab(intent.tab);
                     const sidebar = document.getElementById('sidebar');
                     if (sidebar && sidebar.classList.contains('-translate-x-full')) toggleSidebar();
-                    appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`Opened your **${intent.tab}** tab in the library drawer.`), []);
+                    appendKiaraResponseBubble(`Opened your **${intent.tab}** tab in the library drawer.`, []);
+                    return;
+                }
+                if (intent.action === 'reset') {
+                    resetKiaraControl();
+                    appendKiaraResponseBubble("Reset all filters back to free games and demos.", []);
+                    return;
+                }
+
+                // =============================================================
+                // BRANCH A: SCROLLLLM MODE (PURE INDEXEDDB VECTOR RAG + LLM)
+                // Completely isolated from Fast Markov Engine
+                // =============================================================
+                if (engineMode === 'scrollllm' && scrollLLMLoaded) {
+                    const typingId = `typing_${Date.now()}`;
+                    const typingBubble = document.createElement('div');
+                    typingBubble.id = typingId;
+                    typingBubble.className = "flex items-start gap-2.5";
+                    typingBubble.innerHTML = `
+                        ${renderKiaraAvatarMini()}
+                        <div class="glass-card p-3 rounded-2xl rounded-tl-sm border border-purple-400/25 text-xs text-gray-300 font-mono">
+                            Retrieving IndexedDB semantic vectors & generating ScrollLLM response...
+                        </div>
+                    `;
+                    messagesBox.appendChild(typingBubble);
+                    messagesBox.scrollTop = messagesBox.scrollHeight;
+
+                    // Semantic vector retrieval from IndexedDB (without keyword matching)
+                    const ragResult = await vectorRagStore.semanticVectorRetrieve(userPrompt, intent, 4);
+                    const topMatches = intent.action === 'greeting' ? [] : ragResult.topMatches;
+
+                    if (topMatches.length > 0) {
+                        kiaraConversationMemory.lastTopGameIds = topMatches.map(m => m.game.id);
+                        applyKiaraControlToApp(intent, ragResult.scored, topMatches);
+                        recordSearchHistory(userPrompt);
+                    }
+
+                    if (intent.action === 'compare' && topMatches.length >= 2) {
+                        compareList = topMatches.slice(0, 3).map(m => m.game);
+                        const badge = document.getElementById('compare-badge');
+                        if (badge) { badge.textContent = compareList.length; badge.classList.remove('hidden'); }
+                        renderGames();
+                        openCompareModal();
+                    }
+
+                    const ragPayload = {
+                        prompt: userPrompt,
+                        isGreeting: intent.action === 'greeting',
+                        relaxed: ragResult.relaxed,
+                        maxStorageGB: intent.maxSizeGB ?? freeDiskGB ?? 'any',
+                        userMemories,
+                        retrievedGames: topMatches.map(m => ({
+                            title: m.game.title,
+                            freeType: m.game.freeType,
+                            platform: m.game.platform,
+                            approxSize: m.game.approxSize,
+                            playMode: m.game.playMode,
+                            genre: m.game.genre,
+                            features: m.game.features,
+                            similarTo: m.game.similarTo,
+                            semanticSimilarity: `${(m.cosine * 100).toFixed(0)}%`
+                        }))
+                    };
+
+                    let fluentReply = "";
+                    try {
+                        fluentReply = await postWorkerRequest('GENERATE_RAG', ragPayload);
+                    } catch (err) {
+                        fluentReply = `ScrollLLM encountered an error: ${err.message}`;
+                    }
+
+                    document.getElementById(typingId)?.remove();
+                    appendKiaraResponseBubble(fluentReply, topMatches);
+                    return;
+                }
+
+                // =============================================================
+                // BRANCH B: FAST MODE (ISOLATED MARKOV CHAIN ONLY)
+                // =============================================================
+                if (intent.action === 'greeting') {
+                    const namePart = userMemories.user_name ? `, ${userMemories.user_name}` : "";
+                    appendKiaraResponseBubble(
+                        `Hey${namePart}! You're in **Fast (Markov)** mode. Ask for free games/demos (e.g., "offline RPG under 20 GB"), or download **ScrollLLM** in settings for full fluent RAG answers.`,
+                        []
+                    );
                     return;
                 }
 
                 recordSearchHistory(userPrompt);
+                const fastOut = fastMarkovEngine.runFastModeQuery(intent);
+                kiaraConversationMemory.lastTopGameIds = fastOut.topMatches.map(m => m.game.id);
+                applyKiaraControlToApp(intent, fastOut.scored, fastOut.topMatches);
 
-                if (intent.action === 'reset') {
-                    resetKiaraControl();
-                    appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish("Reset all filters back to free games and demos."), []);
-                    return;
-                }
-
-                trainMLPFromUserSignals(2);
-
-                // Deterministic hard constraint filtering on free-only catalog
-                let candidates = gamesData.filter(g => {
-                    if (!['f2p', 'giveaway', 'demo'].includes(g.freeType)) return false;
-                    if (intent.offlineOnly && !g.playMode.toLowerCase().includes('offline')) return false;
-                    if (intent.onlineOnly && g.playMode.toLowerCase() === 'offline') return false;
-                    if (intent.maxSizeGB !== null && g.sizeGB > intent.maxSizeGB) return false;
-                    if (intent.minSizeGB !== null && g.sizeGB < intent.minSizeGB) return false;
-                    if (intent.platform && g.platform.toLowerCase() !== intent.platform.toLowerCase()) return false;
-                    if (intent.freeType && g.freeType !== intent.freeType) return false;
-                    return true;
-                });
-
-                let relaxedNotice = "";
-                if (candidates.length === 0) {
-                    candidates = gamesData.filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
-                    relaxedNotice = "No free title matched every rule at once, so I scored free alternatives by semantic & vector similarity: ";
-                }
-
-                const scored = candidates.map(game => {
-                    const vec = extractHybridFeatureVector(game, intent);
-                    const mlpProb = mlpRanker.predict(vec);
-                    const finalScore = intent.queryTokens.length > 0
-                        ? (0.55 * mlpProb) + (0.45 * vec[7])
-                        : mlpProb;
-                    return {
-                        game,
-                        score: finalScore,
-                        vec,
-                        why: buildExplainableSentence(game, vec, intent)
-                    };
-                });
-
-                scored.sort((a, b) => b.score - a.score);
-                const topMatches = scored.slice(0, 4); // Top 2-5 handoff
-                kiaraConversationMemory.lastTopGameIds = topMatches.map(m => m.game.id);
-
-                applyKiaraControlToApp(intent, scored, topMatches);
-
-                if (intent.action === 'compare' && topMatches.length >= 2) {
-                    compareList = topMatches.slice(0, 3).map(m => m.game);
+                if (intent.action === 'compare' && fastOut.topMatches.length >= 2) {
+                    compareList = fastOut.topMatches.slice(0, 3).map(m => m.game);
                     const badge = document.getElementById('compare-badge');
-                    if (badge) {
-                        badge.textContent = compareList.length;
-                        badge.classList.remove('hidden');
-                    }
+                    if (badge) { badge.textContent = compareList.length; badge.classList.remove('hidden'); }
                     renderGames();
                     openCompareModal();
                 }
 
-                let replyText = "";
-                if (engineMode === 'smollm2' && smollmLoaded) {
-                    try {
-                        replyText = await runSmolLM2Generation(topMatches, userPrompt, intent);
-                    } catch (e) {
-                        replyText = generateDataAnchoredMarkovSummary(topMatches, intent);
-                    }
-                } else {
-                    replyText = relaxedNotice
-                        ? `${relaxedNotice}${generateDataAnchoredMarkovSummary(topMatches, intent)}`
-                        : generateDataAnchoredMarkovSummary(topMatches, intent);
-                }
-
-                appendKiaraResponseBubble(replyText, topMatches);
+                const memPrefix = learnedMemories.length ? `Saved **${learnedMemories.join(', ')}**. ` : "";
+                appendKiaraResponseBubble(`${memPrefix}${fastOut.replyText}`, fastOut.topMatches);
             } catch (err) {
                 console.error("Kiara error:", err);
-                appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`I hit a small snag: **${escapeHtml(err.message || 'unexpected error')}**.`), []);
+                appendKiaraResponseBubble(`I hit a small snag: **${escapeHtml(err.message || 'unexpected error')}**.`, []);
             }
-        }
-
-        function buildExplainableSentence(game, vec, intent) {
-            const parts = [game.freeType.toUpperCase()];
-            if (intent.offlineOnly && game.playMode.toLowerCase().includes('offline')) parts.push("offline");
-            if (intent.maxSizeGB !== null && game.sizeGB <= intent.maxSizeGB) parts.push(`${game.approxSize} fits`);
-            else parts.push(game.approxSize);
-            return parts.join(" • ");
         }
 
         function applyKiaraControlToApp(intent, scoredList, topMatches) {
@@ -2092,7 +1438,7 @@
             if (intent.maxSizeGB !== null) summaryParts.push(`≤ ${intent.maxSizeGB} GB`);
             if (intent.platform) summaryParts.push(intent.platform);
             if (intent.matchedCategory) summaryParts.push(intent.matchedCategory);
-            if (summaryParts.length === 0) summaryParts.push(`Match: "${intent.rawQuery}"`);
+            if (summaryParts.length === 0) summaryParts.push(`Semantic Match: "${intent.rawQuery}"`);
 
             const summaryLabel = summaryParts.join(" • ");
 
@@ -2122,7 +1468,7 @@
             const banner = document.getElementById('kiara-active-filter-banner');
             if (banner) {
                 banner.classList.remove('hidden');
-                document.getElementById('kiara-active-filter-text').innerHTML = `<strong>Kiara Active Control:</strong> ${escapeHtml(summaryLabel)} (Top ${topMatches.length} handed to ${engineMode.toUpperCase()})`;
+                document.getElementById('kiara-active-filter-text').innerHTML = `<strong>${engineMode === 'scrollllm' ? 'ScrollLLM RAG' : 'Fast Markov'} Filter:</strong> ${escapeHtml(summaryLabel)}`;
             }
             const ctrlSum = document.getElementById('kiara-control-summary');
             if (ctrlSum) ctrlSum.textContent = `Controlling: ${summaryLabel}`;
@@ -2203,129 +1549,14 @@
         }
 
         // =====================================================================
-        // 5. INDEXEDDB CATALOG + RAG RETRIEVAL STORE
+        // 5. CATALOG LOADING, RECOMMENDATIONS & UI HELPERS
         // =====================================================================
-        class IndexedDBRAGStore {
-            constructor(dbName = 'qway_kiara_rag_db', version = 2) {
-                this.dbName = dbName;
-                this.version = version;
-                this.db = null;
-                this.memoryChunks = [];
-                this.readyPromise = this.openDB();
-            }
-
-            openDB() {
-                return new Promise((resolve) => {
-                    if (typeof indexedDB === 'undefined') { resolve(null); return; }
-                    try {
-                        const req = indexedDB.open(this.dbName, this.version);
-                        req.onupgradeneeded = (event) => {
-                            const db = event.target.result;
-                            if (!db.objectStoreNames.contains('knowledge_chunks')) {
-                                const store = db.createObjectStore('knowledge_chunks', { keyPath: 'id' });
-                                store.createIndex('source', 'source', { unique: false });
-                            }
-                            if (!db.objectStoreNames.contains('free_games_catalog')) {
-                                db.createObjectStore('free_games_catalog', { keyPath: 'id' });
-                            }
-                        };
-                        req.onsuccess = (event) => {
-                            this.db = event.target.result;
-                            this.loadAllToCache().finally(() => resolve(this.db));
-                        };
-                        req.onerror = () => resolve(null);
-                    } catch (err) { resolve(null); }
-                });
-            }
-
-            async loadAllToCache() {
-                if (!this.db) return;
-                return new Promise((resolve) => {
-                    try {
-                        const tx = this.db.transaction('knowledge_chunks', 'readonly');
-                        const req = tx.objectStore('knowledge_chunks').getAll();
-                        req.onsuccess = () => {
-                            this.memoryChunks = Array.isArray(req.result) ? req.result : [];
-                            resolve();
-                        };
-                        req.onerror = () => resolve();
-                    } catch (err) { resolve(); }
-                });
-            }
-
-            async saveFreeGamesCatalog(games = []) {
-                await this.readyPromise;
-                if (!this.db) return;
-                return new Promise((resolve) => {
-                    try {
-                        const tx = this.db.transaction('free_games_catalog', 'readwrite');
-                        const store = tx.objectStore('free_games_catalog');
-                        store.clear();
-                        games.forEach(g => store.put(g));
-                        tx.oncomplete = () => resolve();
-                        tx.onerror = () => resolve();
-                    } catch (e) { resolve(); }
-                });
-            }
-
-            async loadFreeGamesCatalog() {
-                await this.readyPromise;
-                if (!this.db) return [];
-                return new Promise((resolve) => {
-                    try {
-                        const tx = this.db.transaction('free_games_catalog', 'readonly');
-                        const req = tx.objectStore('free_games_catalog').getAll();
-                        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-                        req.onerror = () => resolve([]);
-                    } catch (e) { resolve([]); }
-                });
-            }
-
-            async upsertChunk(id, source, text, meta = {}) {
-                const cleanText = String(text || '').trim();
-                if (!cleanText || cleanText.length < 4) return;
-                const tokens = markovEngine.tokenize(cleanText);
-                const tf = {};
-                tokens.forEach(t => { tf[t] = (tf[t] || 0) + 1; });
-                const record = { id: String(id), source: String(source || 'general'), text: cleanText, tf, meta, updatedAt: Date.now() };
-
-                const idx = this.memoryChunks.findIndex(c => c.id === record.id);
-                if (idx >= 0) this.memoryChunks[idx] = record;
-                else this.memoryChunks.push(record);
-                if (this.memoryChunks.length > 400) this.memoryChunks = this.memoryChunks.slice(-400);
-
-                await this.readyPromise;
-                if (!this.db) return;
-                return new Promise((resolve) => {
-                    try {
-                        const tx = this.db.transaction('knowledge_chunks', 'readwrite');
-                        tx.objectStore('knowledge_chunks').put(record);
-                        tx.oncomplete = () => resolve();
-                        tx.onerror = () => resolve();
-                    } catch (err) { resolve(); }
-                });
-            }
-
-            async indexCatalogAndCorpus(games = [], corpus = [], memories = {}) {
-                await this.saveFreeGamesCatalog(games);
-                const tasks = [];
-                (corpus || []).forEach((line, i) => tasks.push(this.upsertChunk(`corpus_${i}`, 'kiara_corpus', line, { kind: 'self_knowledge' })));
-                (games || []).forEach((g) => {
-                    const doc = `${g.title} (${g.platform}, ${g.freeType}) — Genre: ${g.genre}. Mode: ${g.playMode}. Size: ${g.approxSize}. Features: ${g.features}.`;
-                    tasks.push(this.upsertChunk(`game_${g.id}`, 'catalog', doc, { gameId: g.id, title: g.title, sizeGB: g.sizeGB, playMode: g.playMode, platform: g.platform, freeType: g.freeType }));
-                });
-                Object.entries(memories || {}).forEach(([k, v]) => {
-                    tasks.push(this.upsertChunk(`mem_${k}`, 'user_memory', `User ${k.replace(/_/g, ' ')} is ${v}.`, { key: k, value: v }));
-                });
-                await Promise.allSettled(tasks);
+        function ensureCatalogAvailable() {
+            if (!Array.isArray(gamesData) || gamesData.length === 0) {
+                buildCatalogFromDataset();
             }
         }
 
-        const ragStore = new IndexedDBRAGStore();
-
-        // =====================================================================
-        // 6. TOAST, DEEP LINKS, SHORTCUTS, STORAGE FIT & CATALOG LIFECYCLE
-        // =====================================================================
         function showToast(msg) {
             const toast = document.getElementById('toast-notification');
             if (!toast) return;
@@ -2496,7 +1727,7 @@
                 storeUrl: item.storeUrl || '#',
                 thumbnail: item.thumbnail || getRandomFallback(),
                 videoUrl: item.videoUrl || '',
-                embedding: Array.isArray(item.embedding) ? item.embedding : computeDeterministicEmbedding(`${item.title} ${item.genre || ''}`)
+                embedding: Array.isArray(item.embedding) ? item.embedding : computeSemanticVector(`${item.title} ${item.genre || ''}`, 64)
             };
         }
 
@@ -2526,7 +1757,7 @@
                     });
                     updateSidebarCounts();
                     renderGames();
-                    computeHybridRecommendations(true);
+                    refreshRecommendationsFeed();
                     showToast("Library updated!");
                 } catch (err) {
                     showToast("Could not read file—select a valid JSON backup.");
@@ -2606,7 +1837,6 @@
             switchEngineMode(engineMode);
             const modelSel = document.getElementById('smollm-model-select');
             if (modelSel && smollmModelId) modelSel.value = smollmModelId;
-            nlpLearner.refreshStatsUI();
             renderSavedMemoriesUI();
             if (freeDiskGB !== null) {
                 const diskInp = document.getElementById('free-disk-input');
@@ -2653,6 +1883,13 @@
             }
         });
 
+        function recordInteraction(gameId) {
+            if (!gameId) return;
+            interactionSequence.push(gameId);
+            if (interactionSequence.length > 25) interactionSequence.shift();
+            safeStorageSet('qway_markov_seq', interactionSequence);
+        }
+
         function openStoreLink(url, title, gameId = null) {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 showToast("You're offline—connect to open store pages.");
@@ -2687,11 +1924,11 @@
             }
         }
 
-        function onCatalogLoaded() {
-            indexCatalogIntoKiaraNLP();
-            ragStore.indexCatalogAndCorpus(gamesData, KIARA_SELF_CORPUS, userMemories);
+        async function onCatalogLoaded() {
+            await vectorRagStore.saveCatalogWithVectors(gamesData);
+            if (scrollLLMLoaded) await upgradeCatalogToNeuralVectors();
             renderGames();
-            computeHybridRecommendations(true);
+            refreshRecommendationsFeed();
             updateSidebarCounts();
             checkDeepLinkOnLoad();
         }
@@ -2710,17 +1947,16 @@
                 if (freeRows.length > 0) {
                     gamesData = freeRows;
                     if (syncStatus) syncStatus.textContent = "GitHub JSON Active (Free)";
-                    onCatalogLoaded();
+                    await onCatalogLoaded();
                     return;
                 }
             } catch (error) {
-                // Offline or fetch error: check IndexedDB free catalog first
-                const cachedGames = await ragStore.loadFreeGamesCatalog();
+                const cachedGames = await vectorRagStore.loadAllRecords();
                 const validCached = (cachedGames || []).filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
                 if (validCached.length > 0) {
                     gamesData = validCached;
-                    if (syncStatus) syncStatus.textContent = "IndexedDB Offline Active";
-                    onCatalogLoaded();
+                    if (syncStatus) syncStatus.textContent = "IndexedDB Vectors Offline";
+                    await onCatalogLoaded();
                     return;
                 }
             }
@@ -2743,13 +1979,16 @@
             const status = getProp(r, ['Status / Availability', 'Availability', 'Status', 'status']) || 'Free to Play';
             const rawFreeType = getProp(r, ['freeType', 'free_type', 'Type']);
             const freeType = normalizeFreeType(rawFreeType, status);
-            if (!freeType) return null; // Enforce free-only catalog (F2P, giveaway, demo)
+            if (!freeType) return null;
 
             const isEpic = status.toLowerCase().includes('epic') || !appId;
             const platform = getProp(r, ['Platform', 'platform']) || (isEpic ? 'Epic Games' : 'Steam');
             const genre = getProp(r, ['Genre / Style', 'Genre', 'genre']) || 'Action';
             const rawSize = getProp(r, ['Approx Size', 'Storage Size', 'Size', 'size', 'approxSize', 'storageGB']);
             const approxSize = typeof rawSize === 'number' ? `${rawSize} GB` : (rawSize ? String(rawSize).trim() : estimateDefaultSize(genre, platform, title));
+            const features = getProp(r, ["Key Features & Why It's Awesome", 'Features', 'Description', 'features']) || 'Free game/demo.';
+            const similarTo = getProp(r, ['Similar To / AAA Alternative', 'Similar To', 'Alternative', 'similarTo']) || 'Similar Free Title';
+            const playMode = getProp(r, ['Play Mode', 'Mode', 'playMode']) || 'Online';
 
             let thumbnail = getProp(r, ['Header Image URL', 'Image URL', 'Thumbnail', 'thumbnail']) || '';
             let videoUrl = getProp(r, ['Video Preview URL', 'Video URL', 'Trailer', 'videoUrl']) || '';
@@ -2759,20 +1998,20 @@
             const providedEmbedding = getProp(r, ['embedding']);
             const embedding = Array.isArray(providedEmbedding) && providedEmbedding.length > 0
                 ? providedEmbedding
-                : computeDeterministicEmbedding(`${title} ${freeType} ${genre} ${platform}`);
+                : computeSemanticVector(`${title} ${freeType} ${genre} ${platform} ${playMode} ${features} ${similarTo}`, 64);
 
             return {
                 id: i + 1,
                 title,
                 appId,
                 freeType,
-                playMode: getProp(r, ['Play Mode', 'Mode', 'playMode']) || 'Online',
+                playMode,
                 availability: status,
                 genre,
                 approxSize,
                 sizeGB: parseSizeToGB(approxSize),
-                features: getProp(r, ["Key Features & Why It's Awesome", 'Features', 'Description', 'features']) || 'Free game/demo.',
-                similarTo: getProp(r, ['Similar To / AAA Alternative', 'Similar To', 'Alternative', 'similarTo']) || 'Similar Free Title',
+                features,
+                similarTo,
                 notes: getProp(r, ['Personal Rating / Notes', 'Notes', 'notes']) || '',
                 platform,
                 storeUrl: getProp(r, ['Store URL', 'Link', 'storeUrl']) || (platform === 'Epic Games' ? `https://store.epicgames.com/en-US/browse?q=${encodeURIComponent(title)}` : `https://store.steampowered.com/app/${appId}/`),
@@ -2803,7 +2042,7 @@
                     storeUrl: appId ? `https://store.steampowered.com/app/${appId}/` : `#`,
                     thumbnail: appId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg` : getRandomFallback(),
                     videoUrl: appId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/movie480.mp4` : "",
-                    embedding: computeDeterministicEmbedding(`${item.title} ${item.freeType} ${item.genre} ${item.features}`)
+                    embedding: computeSemanticVector(`${item.title} ${item.freeType} ${item.genre} ${item.platform} ${item.playMode} ${item.features} ${item.similarTo}`, 64)
                 };
             });
             onCatalogLoaded();
@@ -2835,33 +2074,34 @@
             history.replaceState(null, null, window.location.pathname);
         }
 
-        function computeHybridRecommendations(retrain = false) {
+        async function refreshRecommendationsFeed() {
             const container = document.getElementById('recommendations-grid');
             const section = document.getElementById('recommendations-section');
+            const heading = document.getElementById('recommendations-heading');
             if (!container || !section || !gamesData.length) return;
 
-            if (retrain) trainMLPFromUserSignals(3);
-            else rebuildMarkovModel();
-
-            const freePool = gamesData.filter(g => ['f2p', 'giveaway', 'demo'].includes(g.freeType));
-            const scoredGames = freePool.map(game => {
-                const vec = extractHybridFeatureVector(game, null);
-                return { game, score: mlpRanker.predict(vec), vec };
-            }).sort((a, b) => b.score - a.score);
-
-            const hasSignals = wishlist.length > 0 || downloaded.length > 0 || searchHistory.length > 0 || interactionSequence.length > 0;
-            const personalized = hasSignals
-                ? scoredGames.slice(0, 2).map(x => ({ ...x.game, badgeText: `🧠 Match ${Math.min(99, Math.round(x.score * 100))}%` }))
-                : scoredGames.slice(0, 2).map(x => ({ ...x.game, badgeText: `✨ Free Pick` }));
-            const variety = scoredGames.slice(2, 4).map(x => ({ ...x.game, badgeText: '✨ Explore Variety' }));
-
-            renderRecommendationTiles([...personalized, ...variety]);
+            if (engineMode === 'scrollllm') {
+                if (heading) heading.textContent = "ScrollLLM Semantic Vector Picks";
+                const tastePrompt = wishlist.length > 0
+                    ? wishlist.map(w => `${w.title} ${w.genre} ${w.features}`).join(' ')
+                    : (Object.values(userMemories).join(' ') || "popular free action sci-fi survival games");
+                const ragRes = await vectorRagStore.semanticVectorRetrieve(tastePrompt, {
+                    offlineOnly: false, onlineOnly: false, maxSizeGB: freeDiskGB, minSizeGB: null, platform: null, freeType: null
+                }, 4);
+                renderRecommendationTiles(ragRes.topMatches.map(m => ({ ...m.game, badgeText: `🧬 ${m.why}` })));
+            } else {
+                if (heading) heading.textContent = "Fast Markov Picks";
+                const fastRes = fastMarkovEngine.runFastModeQuery({
+                    rawQuery: "", queryTokens: [], offlineOnly: false, onlineOnly: false, maxSizeGB: freeDiskGB, minSizeGB: null, platform: null, freeType: null
+                });
+                renderRecommendationTiles(fastRes.topMatches.map(m => ({ ...m.game, badgeText: `⚡ ${m.why}` })));
+            }
             section.classList.remove('hidden');
         }
 
         function renderKiaraInfluencedFeed(topMatches) {
             if (!topMatches || !topMatches.length) return;
-            renderRecommendationTiles(topMatches.slice(0, 4).map(m => ({ ...m.game, badgeText: `✨ Kiara: ${m.why}` })));
+            renderRecommendationTiles(topMatches.slice(0, 4).map(m => ({ ...m.game, badgeText: `✨ ${m.why}` })));
             document.getElementById('recommendations-section')?.classList.remove('hidden');
         }
 
@@ -2869,13 +2109,12 @@
             const container = document.getElementById('recommendations-grid');
             if (!container) return;
             container.innerHTML = finalFeed.map((game) => {
-                const isVarietyTile = (game.badgeText || '').includes('Variety');
                 return `
-                    <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between p-3 border ${isVarietyTile ? 'border-neonPurple/40 bg-neonPurple/5' : 'border-neonCyan/40 bg-neonCyan/5'} group">
+                    <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between p-3 border border-neonCyan/40 bg-neonCyan/5 group">
                         <div>
                             <div class="relative aspect-video rounded-xl overflow-hidden mb-2.5 bg-gray-950 cursor-pointer" onclick="openGameModal(${game.id})">
                                 <img src="${game.thumbnail}" alt="${escapeHtml(game.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src=getRandomFallback();">
-                                <span class="absolute top-2 left-2 max-w-[85%] truncate text-[10px] px-2 py-0.5 rounded-md glass-panel ${isVarietyTile ? 'text-neonPurple border-neonPurple/30' : 'text-neonCyan border-neonCyan/30'} font-bold font-mono">
+                                <span class="absolute top-2 left-2 max-w-[85%] truncate text-[10px] px-2 py-0.5 rounded-md glass-panel text-neonCyan border-neonCyan/30 font-bold font-mono">
                                     ${escapeHtml(game.badgeText)}
                                 </span>
                                 <span class="absolute bottom-2 right-2 text-[10px] px-2 py-0.5 rounded-md glass-panel text-amber-300 border border-amber-400/30 font-mono font-bold">
@@ -3104,7 +2343,7 @@
             const idx = wishlist.findIndex(g => g.id === id);
             if (idx > -1) { wishlist.splice(idx, 1); showToast(`Removed "${game.title}" from Wishlist`); }
             else { wishlist.push(game); recordInteraction(id); showToast(`Added "${game.title}" to Wishlist`); }
-            updateSidebarCounts(); renderGames(); computeHybridRecommendations(true);
+            updateSidebarCounts(); renderGames(); refreshRecommendationsFeed();
         }
 
         function toggleDownloaded(id) {
@@ -3113,13 +2352,13 @@
             const idx = downloaded.findIndex(g => g.id === id);
             if (idx > -1) downloaded.splice(idx, 1);
             else { downloaded.push(game); recordInteraction(id); }
-            updateSidebarCounts(); renderGames(); computeHybridRecommendations(true);
+            updateSidebarCounts(); renderGames(); refreshRecommendationsFeed();
         }
 
         function removeFromList(id, type) {
             if (type === 'wishlist') wishlist = wishlist.filter(g => g.id !== id);
             if (type === 'downloaded') downloaded = downloaded.filter(g => g.id !== id);
-            updateSidebarCounts(); renderGames(); computeHybridRecommendations(true);
+            updateSidebarCounts(); renderGames(); refreshRecommendationsFeed();
         }
 
         function recordSearchHistory(term) {
@@ -3128,8 +2367,7 @@
             searchHistory.unshift(term);
             if (searchHistory.length > 15) searchHistory.pop();
             safeStorageSet('qway_history', searchHistory);
-            ragStore.upsertChunk(`search_${Date.now()}`, 'search_history', `User searched for ${term}.`, { term });
-            computeHybridRecommendations(false);
+            refreshRecommendationsFeed();
         }
 
         function showSearchHistoryDropdown() {
@@ -3225,7 +2463,7 @@
         function closeCompareModal() { document.getElementById('compare-modal')?.classList.add('hidden'); }
 
         // =====================================================================
-        // 7. MEMORIES, TRAINING & FEMALE / ZIRA VOICE OUTPUT
+        // 6. USER CONTEXT MEMORIES & FEMALE / ZIRA VOICE OUTPUT
         // =====================================================================
         function extractAndSaveMemories(text) {
             if (!text || typeof text !== 'string') return [];
@@ -3242,7 +2480,6 @@
                     const val = m[1].trim();
                     userMemories[p.key] = val;
                     saved.push(`${p.key.replace(/_/g, ' ')}: ${val}`);
-                    ragStore.upsertChunk(`mem_${p.key}`, 'user_memory', `User ${p.key.replace(/_/g, ' ')} is ${val}.`, { key: p.key, value: val });
                 }
             }
             if (saved.length > 0) {
@@ -3257,7 +2494,7 @@
             if (!box) return;
             const entries = Object.entries(userMemories || {});
             if (!entries.length) {
-                box.innerHTML = `<span class="text-[11px] text-gray-400">No personal memories saved yet.</span>`;
+                box.innerHTML = `<span class="text-[11px] text-gray-400">No personal context saved yet.</span>`;
                 return;
             }
             box.innerHTML = entries.map(([k, v]) => `
@@ -3275,58 +2512,6 @@
                 safeStorageSet('qway_kiara_memories_v1', userMemories);
                 renderSavedMemoriesUI();
             }
-        }
-
-        function teachKiaraFromInput(e) {
-            if (e) e.preventDefault();
-            const inp = document.getElementById('kiara-teach-input');
-            if (!inp) return;
-            const text = inp.value.trim();
-            if (!text) return;
-            inp.value = "";
-            const polished = GrammarEnglishEngine.polishEnglish(text);
-            const learnedMems = extractAndSaveMemories(polished);
-            nlpLearner.observeUtterance(polished, detectConceptsForText(polished, true), 2.0);
-            rebuildMarkovModel();
-            nlpLearner.refreshStatsUI();
-            showToast("Kiara learned that sentence!");
-            appendKiaraResponseBubble(GrammarEnglishEngine.polishEnglish(`Trained on "${polished}"${learnedMems.length ? ` and saved ${learnedMems.join(', ')}` : ''}.`), []);
-        }
-
-        function exportKiaraPatterns() {
-            const blob = new Blob([nlpLearner.exportJSON()], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `kiara-nlp-patterns-${new Date().toISOString().slice(0, 10)}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast("Exported Kiara's local brain!");
-        }
-
-        function triggerKiaraPatternImport() {
-            const inp = document.getElementById('kiara-pattern-import-input');
-            if (!inp) return;
-            inp.value = "";
-            inp.click();
-        }
-
-        function handleKiaraPatternImport(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    nlpLearner.importJSON(e.target.result);
-                    computeHybridRecommendations(false);
-                    showToast("Restored Kiara's local patterns!");
-                } catch (err) {
-                    showToast("Invalid Kiara pattern JSON file.");
-                }
-            };
-            reader.readAsText(file);
         }
 
         function renderKiaraAvatarMini() {
@@ -3425,9 +2610,6 @@
             };
             try { rec.start(); } catch (e) { activeSpeechRecognition = null; }
         }
-
-        nlpLearner.seedSelfKnowledgeCorpus();
-        rebuildMarkovModel();
     </script>
 </body>
 </html>
