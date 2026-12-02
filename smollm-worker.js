@@ -1,6 +1,7 @@
 import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
 
 let generator = null;
+let embedder = null;
 let activeModelId = null;
 
 async function resolveDeviceAndDtype() {
@@ -18,7 +19,7 @@ async function resolveDeviceAndDtype() {
 }
 
 self.onmessage = async (event) => {
-  const { type, payload } = event.data || {};
+  const { type, reqId, payload } = event.data || {};
 
   if (type === "LOAD") {
     const modelId = payload?.modelId || "HuggingFaceTB/SmolLM2-360M-Instruct";
@@ -40,6 +41,20 @@ self.onmessage = async (event) => {
         }
       };
 
+      // 1. Load neural semantic feature extractor for 384-dim dense vector embeddings
+      if (!embedder) {
+        try {
+          embedder = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
+            device: "wasm",
+            dtype: "q8",
+            progress_callback
+          });
+        } catch (e) {
+          embedder = null;
+        }
+      }
+
+      // 2. Load ScrollLLM (SmolLM2 Instruct) with automatic WebGPU -> WASM fallback
       try {
         generator = await pipeline("text-generation", modelId, {
           device,
@@ -67,49 +82,97 @@ self.onmessage = async (event) => {
       activeModelId = modelId;
       self.postMessage({ type: "LOADED", modelId });
     } catch (err) {
-      self.postMessage({ type: "ERROR", error: err.message || String(err) });
+      self.postMessage({ type: "ERROR", reqId, error: err.message || String(err) });
     }
   }
 
-  if (type === "GENERATE") {
-    if (!generator) {
-      self.postMessage({ type: "ERROR", error: "SmolLM2 model is not loaded." });
+  if (type === "EMBED_QUERY") {
+    if (!embedder || !payload?.text) {
+      self.postMessage({ type: "EMBEDDING_RESULT", reqId, embedding: null });
       return;
     }
-
-    const topGames = Array.isArray(payload?.topGames) ? payload.topGames.slice(0, 4) : [];
-
-    if (topGames.length === 0) {
+    try {
+      const out = await embedder(payload.text, { pooling: "mean", normalize: true });
       self.postMessage({
-        type: "RESULT",
-        text: "No free games or demos in your local catalog matched all of those filters."
+        type: "EMBEDDING_RESULT",
+        reqId,
+        embedding: Array.from(out.data)
       });
+    } catch (e) {
+      self.postMessage({ type: "EMBEDDING_RESULT", reqId, embedding: null });
+    }
+  }
+
+  if (type === "EMBED_DOCS") {
+    const docs = Array.isArray(payload?.docs) ? payload.docs : [];
+    if (!embedder || !docs.length) {
+      self.postMessage({ type: "BATCH_EMBEDDINGS_RESULT", reqId, embeddings: null });
+      return;
+    }
+    try {
+      const embeddings = [];
+      for (const doc of docs) {
+        const out = await embedder(doc, { pooling: "mean", normalize: true });
+        embeddings.push(Array.from(out.data));
+      }
+      self.postMessage({ type: "BATCH_EMBEDDINGS_RESULT", reqId, embeddings });
+    } catch (e) {
+      self.postMessage({ type: "BATCH_EMBEDDINGS_RESULT", reqId, embeddings: null });
+    }
+  }
+
+  if (type === "GENERATE_RAG") {
+    if (!generator) {
+      self.postMessage({ type: "ERROR", reqId, error: "ScrollLLM model is not loaded." });
       return;
     }
 
-    const facts = topGames
-      .map(
-        (g, idx) =>
-          `${idx + 1}. ${g.title} (${g.freeType.toUpperCase()}, ${g.platform}, ${g.approxSize}, ${g.playMode})`
-      )
-      .join("\n");
+    const userPrompt = String(payload?.prompt || "").trim();
+    const isGreeting = Boolean(payload?.isGreeting);
+    const games = Array.isArray(payload?.retrievedGames) ? payload.retrievedGames.slice(0, 4) : [];
+    const memories = payload?.userMemories || {};
+    const memContext = Object.entries(memories)
+      .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`)
+      .join(", ");
 
-    const messages = [
-      {
-        role: "system",
-        content:
-          "Write 2 short sentences comparing ONLY the numbered games provided. Do not use bullet points, brackets, or lists. Do not mention any other games."
-      },
-      {
-        role: "user",
-        content: `User request: ${payload?.prompt || "free games"}\nVerified matches:\n${facts}`
-      }
-    ];
+    let messages = [];
+    if (isGreeting) {
+      messages = [
+        {
+          role: "system",
+          content:
+            "You are Kiara, a friendly and fluent English assistant for Q-Way, a hub for free games, giveaways, and demos. Reply naturally in 1 to 2 warm sentences."
+        },
+        {
+          role: "user",
+          content: `${memContext ? `(User context: ${memContext}) ` : ""}${userPrompt}`
+        }
+      ];
+    } else {
+      const contextBlock = games
+        .map(
+          (g, idx) =>
+            `${idx + 1}. ${g.title} — Type: ${g.freeType.toUpperCase()}, Platform: ${g.platform}, Storage: ${g.approxSize}, Mode: ${g.playMode}, Genre: ${g.genre}. Highlights: ${g.features}`
+        )
+        .join("\n");
+
+      messages = [
+        {
+          role: "system",
+          content:
+            "You are Kiara, a fluent English game advisor using Retrieval-Augmented Generation. Answer the user's request directly in 2 to 3 natural, well-written sentences grounded strictly in the Retrieved Catalog Context below. Never invent game titles, sizes, or prices, and do not output bullet points or brackets."
+        },
+        {
+          role: "user",
+          content: `User Prompt: ${userPrompt}\n${memContext ? `User Preferences: ${memContext}\n` : ""}${payload?.relaxed ? "Note: No title met every strict filter simultaneously, so these are the closest semantic vector matches.\n" : ""}Retrieved Catalog Context:\n${contextBlock}`
+        }
+      ];
+    }
 
     try {
       const output = await generator(messages, {
-        max_new_tokens: 90,
-        temperature: 0.35,
+        max_new_tokens: 110,
+        temperature: 0.4,
         top_p: 0.9,
         do_sample: true,
         repetition_penalty: 1.22,
@@ -118,12 +181,12 @@ self.onmessage = async (event) => {
 
       let text = output?.[0]?.generated_text?.at(-1)?.content || "";
       text = text.split(/\n\s*[-*•\[]/)[0].trim();
-      if (!text) {
-        text = `Top matches: ${topGames.map((g) => `${g.title} (${g.approxSize})`).join(", ")}.`;
+      if (!text && games.length > 0) {
+        text = `Based on your request, the best matches in Q-Way are ${games.map((g) => `${g.title} (${g.approxSize}, ${g.playMode})`).join(", ")}.`;
       }
-      self.postMessage({ type: "RESULT", text });
+      self.postMessage({ type: "RESULT", reqId, text });
     } catch (err) {
-      self.postMessage({ type: "ERROR", error: err.message || String(err) });
+      self.postMessage({ type: "ERROR", reqId, error: err.message || String(err) });
     }
   }
 
@@ -131,7 +194,11 @@ self.onmessage = async (event) => {
     if (generator && typeof generator.dispose === "function") {
       await generator.dispose().catch(() => {});
     }
+    if (embedder && typeof embedder.dispose === "function") {
+      await embedder.dispose().catch(() => {});
+    }
     generator = null;
+    embedder = null;
     activeModelId = null;
     self.postMessage({ type: "UNLOADED" });
   }
